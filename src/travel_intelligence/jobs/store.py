@@ -13,7 +13,8 @@ QUEUE_KEY = "tis:queue"
 JOB_KEY_PREFIX = "tis:job:"
 CONVERSATION_KEY_PREFIX = "tis:conversation:"
 QUEUE_WAIT_SECONDS = 5
-JSON_FIELDS = ("approval_request", "result", "usage")
+JSON_FIELDS = ("approval_request", "result", "usage", "trace_run_ids")
+LIST_LIMIT = 50
 
 
 def job_key(job_id: str) -> str:
@@ -22,6 +23,14 @@ def job_key(job_id: str) -> str:
 
 def conversation_key(conversation_id: str) -> str:
     return f"{CONVERSATION_KEY_PREFIX}{conversation_id}"
+
+
+def conversation_jobs_key(conversation_id: str) -> str:
+    return f"{CONVERSATION_KEY_PREFIX}{conversation_id}:jobs"
+
+
+def agency_conversations_key(agency_id: str) -> str:
+    return f"tis:agency:{agency_id}:conversations"
 
 
 def now() -> str:
@@ -44,9 +53,24 @@ class JobStore:
             conversation_id=str(uuid.uuid4()), agency_id=agency_id, client_reference=client_reference, created_at=now()
         )
         key = conversation_key(conversation.conversation_id)
-        await self.redis.hset(key, mapping=conversation.model_dump(exclude_none=True))
-        await self.redis.expire(key, self.ttl)
+        async with self.redis.pipeline(transaction=True) as pipe:
+            pipe.hset(key, mapping=conversation.model_dump(exclude_none=True))
+            pipe.expire(key, self.ttl)
+            pipe.zadd(agency_conversations_key(agency_id), {conversation.conversation_id: datetime.now(timezone.utc).timestamp()})
+            await pipe.execute()
         return conversation
+
+    async def list_conversations(self, agency_id: str, limit: int = LIST_LIMIT) -> list[Conversation]:
+        """Conversaciones de la agencia, de la más nueva a la más vieja. Las vencidas se descartan."""
+        ids = await self.redis.zrevrange(agency_conversations_key(agency_id), 0, limit - 1)
+        async with self.redis.pipeline(transaction=False) as pipe:
+            for conversation_id in ids:
+                pipe.hgetall(conversation_key(conversation_id))
+            rows = await pipe.execute()
+        expired = [cid for cid, row in zip(ids, rows) if not row]
+        if expired:
+            await self.redis.zrem(agency_conversations_key(agency_id), *expired)
+        return [Conversation(**row) for row in rows if row]
 
     async def get_conversation(self, agency_id: str, conversation_id: str) -> Conversation | None:
         data = await self.redis.hgetall(conversation_key(conversation_id))
@@ -76,6 +100,8 @@ class JobStore:
             pipe.hset(job_key(job_id), mapping=self._serialize(job))
             pipe.expire(job_key(job_id), self.ttl)
             pipe.expire(conv_key, self.ttl)
+            pipe.rpush(conversation_jobs_key(conversation.conversation_id), job_id)
+            pipe.expire(conversation_jobs_key(conversation.conversation_id), self.ttl)
             pipe.lpush(QUEUE_KEY, QueueMessage(job_id=job_id, action="run").model_dump_json())
             await pipe.execute()
         return job
@@ -88,6 +114,12 @@ class JobStore:
             if field in data:
                 data[field] = json.loads(data[field])
         return Job.model_validate(data)
+
+    async def list_jobs(self, conversation: Conversation) -> list[Job]:
+        """Jobs de la conversación en orden: un turno del vendedor por job."""
+        job_ids = await self.redis.lrange(conversation_jobs_key(conversation.conversation_id), 0, -1)
+        jobs = [await self.get_job(job_id, conversation.agency_id) for job_id in job_ids]
+        return [job for job in jobs if job is not None]
 
     async def update_job(self, job: Job, status: JobStatus, **fields: Any) -> Job:
         updated = job.model_copy(update={"status": status, "updated_at": now(), **fields})
@@ -107,7 +139,7 @@ class JobStore:
         if not await self.redis.hsetnx(key, "approved", str(approved)):
             return False
         async with self.redis.pipeline(transaction=True) as pipe:
-            pipe.hset(key, mapping={"status": JobStatus.PENDING, "updated_at": now()})
+            pipe.hset(key, mapping={"status": JobStatus.PENDING, "updated_at": now(), **({"approval_note": note} if note else {})})
             pipe.lpush(QUEUE_KEY, QueueMessage(job_id=job.job_id, action="resume", approved=approved, note=note).model_dump_json())
             await pipe.execute()
         return True

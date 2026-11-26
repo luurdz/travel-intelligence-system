@@ -13,6 +13,7 @@ Un mismo despliegue atiende a varias agencias. Cada una tiene su API key, su cat
 - [Arquitectura](#arquitectura)
 - [Grafo de agentes](#grafo-de-agentes)
 - [Decisiones técnicas](#decisiones-técnicas)
+- [Pantalla web](#pantalla-web)
 - [API](#api)
 - [Agencias](#agencias)
 - [Persistencia](#persistencia)
@@ -69,7 +70,7 @@ Worker corriendo (PID 1234, log en logs/worker.log)
 API en http://localhost:8000  ·  documentación en http://localhost:8000/docs
 ```
 
-La documentación interactiva (OpenAPI) queda en `http://localhost:8000/docs`.
+La pantalla del copiloto queda en `http://localhost:8000/` y la documentación interactiva (OpenAPI) en `http://localhost:8000/docs`.
 
 ## Arquitectura
 
@@ -159,6 +160,19 @@ graph TD;
 | `pydantic-settings` para toda la configuración | El sistema no arranca con una variable faltante o inválida, y ningún modelo, índice o URL queda escrito en el código |
 | `compose` no usa LLM | La propuesta se arma con datos ya validados: no puede introducir un precio o un lugar nuevo |
 
+## Pantalla web
+
+`http://localhost:8000/` es una página para que el vendedor use el copiloto sin otra herramienta. La sirve la misma API (un solo archivo, `api/static/index.html`, sin build) y usa los mismos endpoints que cualquier integración.
+
+- Se elige la agencia y se ven sus reglas comerciales (seña, descuento por pago contado, recargo de temporada alta).
+- Una conversación por cliente, con una referencia opcional, por ejemplo el número de cliente.
+- Mientras el copiloto trabaja, la pantalla muestra el estado del pedido y el último paso del supervisor.
+- La propuesta se muestra con el desglose del precio, el itinerario, lo que incluye, las condiciones, las fuentes y las advertencias, y los botones **Aprobar y enviar** y **Dejar como borrador**, con una nota opcional.
+- Cada respuesta muestra el tiempo, las llamadas al LLM, los tokens, el costo y el link a su traza en LangSmith.
+- "Ver agentes" muestra los mensajes internos de la conversación (decisiones del supervisor, respuestas del investigador, el analista y el planificador).
+
+**API keys.** En un servidor compartido, cada agencia ingresa su key en la pantalla. Para una demo en la propia máquina, `DEMO_LOCAL_KEYS=true` hace que la pantalla lea las keys de `.agency_keys.json`, solo para pedidos que llegan desde `localhost`. El valor por defecto es `false`.
+
 ## API
 
 Todas las rutas `/v1` necesitan el header `X-API-Key` con la key de la agencia. Una agencia no puede ver conversaciones ni jobs de otra (`404`).
@@ -166,8 +180,11 @@ Todas las rutas `/v1` necesitan el header `X-API-Key` con la key de la agencia. 
 | Método | Ruta | Qué hace | Respuestas |
 |---|---|---|---|
 | GET | `/health` | Estado de Redis y del tracing (sin key) | 200 |
+| GET | `/ui/config` | Keys locales de demo y URL de las trazas para la pantalla (sin key) | 200 |
 | GET | `/v1/agency` | Agencia de la key y sus reglas comerciales | 200, 401 |
 | POST | `/v1/conversations` | Crea una conversación para un cliente (`client_reference` opcional) | 201, 401, 422 |
+| GET | `/v1/conversations` | Conversaciones de la agencia, de la más nueva a la más vieja | 200, 401 |
+| GET | `/v1/conversations/{id}/jobs` | Un job por pedido, con su propuesta, la decisión del vendedor, el uso y las trazas | 200, 404 |
 | GET | `/v1/conversations/{id}` | Historial leído del checkpoint (`?include_agents=true` suma los mensajes internos) | 200, 404 |
 | POST | `/v1/conversations/{id}/messages` | Encola un pedido (`text`, de 3 a 2000 caracteres) | 202, 404, 409, 422 |
 | GET | `/v1/jobs/{job_id}` | Estado, propuesta para aprobar, resultado, error y uso | 200, 404 |
@@ -227,8 +244,10 @@ Para sumar una agencia: crear `data/agencies/<id>/agency.json` y sus `.md`, y co
 |---|---|---|
 | `tis:agency:{agency_id}` | Perfil de la agencia y hash de su API key | — |
 | `tis:apikey:{sha256}` | `agency_id` de esa key | — |
+| `tis:agency:{agency_id}:conversations` | Conversaciones de la agencia, ordenadas por fecha | — |
 | `tis:conversation:{id}` | Agencia, referencia del cliente y job activo | `JOB_TTL_SECONDS` |
-| `tis:job:{id}` | Estado, pedido, propuesta, resultado, error y uso | `JOB_TTL_SECONDS` |
+| `tis:conversation:{id}:jobs` | Jobs de la conversación, en orden | `JOB_TTL_SECONDS` |
+| `tis:job:{id}` | Estado, pedido, propuesta, decisión y nota del vendedor, resultado, error, uso e ids de trazas | `JOB_TTL_SECONDS` |
 | `tis:queue` | Cola de mensajes `run` y `resume` (LPUSH / BRPOP) | — |
 | `checkpoint:*`, `checkpoint_write:*` | Checkpoints de LangGraph (`AsyncRedisSaver`), hilo `{agency_id}:{conversation_id}` | `JOB_TTL_SECONDS`, se renueva al leer |
 
@@ -272,8 +291,8 @@ Los tiempos incluyen el rate limiter de 10 pedidos por minuto compartido entre l
 ## Tests
 
 ```bash
-python -m pytest -m "not integration"   # 56 tests offline: sin LLM, sin Pinecone y sin Redis real
-python -m pytest                        # 57: suma la búsqueda real en Pinecone por agencia (necesita .env)
+python -m pytest -m "not integration"   # 58 tests offline: sin LLM, sin Pinecone y sin Redis real
+python -m pytest                        # 59: suma la búsqueda real en Pinecone por agencia (necesita .env)
 ```
 
 | Archivo | Qué prueba |
@@ -282,9 +301,9 @@ python -m pytest                        # 57: suma la búsqueda real en Pinecone
 | `test_rag.py` | Loader y splitter sobre los documentos reales, ingesta incremental, BM25 async, aislamiento del catálogo por agencia; *integration:* búsqueda híbrida real por namespace |
 | `test_agents.py` | Reglas de precio por agencia, validación de inputs de tools, itinerario consecutivo, validación automática, reglas del supervisor y el grafo completo con un modelo guionado: aprobación, rechazo, pregunta sin propuesta, tope de pasos y segundo turno |
 | `test_jobs.py` | Conversaciones por agencia, un job activo por conversación, una aprobación por job, serializador del checkpoint y el worker de punta a punta (`WAITING_APPROVAL` → `DONE`, `FAILED`) |
-| `test_api.py` | Autenticación, polling, `409` por conversación ocupada y por aprobación fuera de estado, aislamiento entre agencias, validación `422` e historial desde el checkpoint |
+| `test_api.py` | Autenticación, polling, listado de conversaciones y jobs por agencia, pantalla y keys de demo apagadas por defecto, `409` por conversación ocupada y por aprobación fuera de estado, aislamiento entre agencias, validación `422` e historial desde el checkpoint |
 
-Los 57 tests pasan en Python 3.12.16 y 3.14.7.
+Los 59 tests pasan en Python 3.12.16 y 3.14.7.
 
 Los tests del grafo usan `ScriptedChatModel` ([tests/fakes.py](tests/fakes.py)), un modelo que devuelve respuestas y tool calls en un orden fijo: prueban el flujo, las tools y las validaciones sin depender de un LLM.
 
@@ -295,7 +314,7 @@ Los tests del grafo usan `ScriptedChatModel` ([tests/fakes.py](tests/fakes.py)),
 | Arquitectura y coherencia del sistema | 30% | Un paquete (`src/travel_intelligence/`) con LLM, RAG, agentes, jobs y API en un flujo: [Arquitectura](#arquitectura), [Grafo de agentes](#grafo-de-agentes), [Decisiones técnicas](#decisiones-técnicas). 5 escenarios de punta a punta |
 | Robustez técnica: asincronía y validación | 25% | `async`/`await` en API, worker, grafo, tools, RAG (`AsyncPinecone`, `aembed_query`) y Redis; Pydantic en settings, API (`api/schemas.py`), inputs de tools (`QuoteInput`, `SearchInput`), salidas de agentes (`ResearchNotes`, `Itinerary`, `SupervisorDecision`, `Proposal`) y jobs (`jobs/models.py`) |
 | Persistencia y observabilidad | 20% | `AsyncRedisSaver` con TTL y serializador restringido ([Persistencia](#persistencia)); conversación que sobrevive al reinicio (escenario 5); LangSmith con tags y metadata por agencia, uso y costo por job ([Observabilidad](#observabilidad-y-costos)) |
-| Documentación y despliegue | 15% | Este README con los diagramas; `./run.sh` como único comando; OpenAPI en `/docs` |
+| Documentación y despliegue | 15% | Este README con los diagramas; `./run.sh` como único comando; OpenAPI en `/docs` y pantalla web en `/` |
 | Entorno y estándares de código | 10% | `requires-python >= 3.12`, dependencias en `pyproject.toml` (y extra `dev`), `pydantic-settings` y `.env.example` sin valores fijos en el código, layout `src/` |
 
 ## Configuración
@@ -316,6 +335,7 @@ Todas las variables están en [.env.example](.env.example) y se validan al arran
 | `JOB_TTL_SECONDS`, `MAX_CONCURRENT_JOBS`, `SUPERVISOR_MAX_STEPS` | `604800`, `5`, `8` | Vencimiento de jobs y checkpoints, jobs en paralelo, tope del supervisor |
 | `LANGSMITH_TRACING`, `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT` | `false`, —, `travel-intelligence-system` | Trazas |
 | `PROMPT_VERSION`, `LOG_LEVEL` | `v1`, `INFO` | Tag de versión de prompts en las trazas, nivel de log |
+| `DEMO_LOCAL_KEYS` | `false` | La pantalla lee las keys de `.agency_keys.json` (solo desde `localhost`) |
 
 ## Estructura del proyecto
 
@@ -330,20 +350,20 @@ src/travel_intelligence/
   rag/                  ingesta incremental, retrievers BM25 y Pinecone async, RAG por agencia
   agents/               esquemas, tools, prompts, especialistas, supervisor, validación, propuesta y grafo
   jobs/                 modelos, store en Redis, checkpointer y worker
-  api/                  FastAPI y esquemas de la API
+  api/                  FastAPI, esquemas de la API y la pantalla web (static/index.html)
 scripts/
   bootstrap.py          índice, agencias, ingesta y API keys
   run_scenarios.py      los 5 escenarios contra la API
   export_traces.py      exporta las trazas de LangSmith
 data/agencies/          una carpeta por agencia: agency.json + documentos .md
 docs/                   diagrama del grafo, evidencia de escenarios y trazas, capturas
-tests/                  56 tests offline + 1 de integración
+tests/                  58 tests offline + 1 de integración
 run.sh                  levanta todo con un solo comando
 ```
 
 ## Limitaciones y próximos pasos
 
-- **Canales.** La propuesta queda en la API; enviarla por WhatsApp o email es una integración con el sistema que ya use la agencia. "Registrar la reserva" cambia el estado del job: no hay integración con un sistema de reservas ni con un medio de pago.
+- **Canales.** La propuesta queda en la API y en la pantalla; enviarla por WhatsApp o email es una integración con el sistema que ya use la agencia. "Registrar la reserva" cambia el estado del job: no hay integración con un sistema de reservas ni con un medio de pago.
 - **Proveedores.** Los precios salen de los documentos de la agencia, no de tarifas en vivo de GDS o mayoristas.
 - **Validación de itinerarios.** La revisión automática compara palabras clave de las excursiones; una regla como "Confluencia nunca antes del día 3" la revisa el supervisor con la rúbrica, no una regla determinística.
 - **Escala.** Un worker con concurrencia configurable. Para más carga se corren varios workers contra la misma cola (`BRPOP` reparte los mensajes); el rate limiter es por proceso, así que con varios workers hay que repartir `LLM_REQUESTS_PER_MINUTE`.

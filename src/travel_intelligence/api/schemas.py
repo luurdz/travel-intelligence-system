@@ -47,6 +47,11 @@ class AgencyOut(BaseModel):
     high_season_surcharge: float
 
 
+class UiConfig(BaseModel):
+    demo_keys: dict[str, str] | None = Field(default=None, description="API keys locales por agencia (solo con DEMO_LOCAL_KEYS y desde localhost)")
+    trace_url_template: str | None = Field(default=None, description="URL de una traza de LangSmith con {run_id} para completar")
+
+
 class HealthOut(BaseModel):
     status: Literal["ok", "degraded"]
     redis: bool

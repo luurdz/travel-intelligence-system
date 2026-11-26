@@ -54,6 +54,9 @@ class Job(BaseModel):
     result: JobResult | None = None
     error: str | None = None
     usage: Usage = Field(default_factory=Usage)
+    approved: bool | None = Field(default=None, description="Decisión del vendedor sobre la propuesta")
+    approval_note: str | None = None
+    trace_run_ids: list[str] = Field(default_factory=list, description="Ids de las trazas de LangSmith (una por ejecución del grafo)")
 
 
 class Conversation(BaseModel):

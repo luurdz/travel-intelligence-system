@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import uuid
 from typing import Any
 
 from langchain_core.messages import HumanMessage
@@ -59,7 +60,9 @@ class Worker:
                 graph_input = Command(resume={"approved": message.approved, "note": message.note})
             else:
                 graph_input = {"messages": [HumanMessage(job.message)]}
-            config = build_run_config(job, self.settings, usage_handler, message.action)
+            run_id = uuid.uuid4()
+            job = await self.store.update_job(job, JobStatus.RUNNING, trace_run_ids=[*job.trace_run_ids, str(run_id)])
+            config = build_run_config(job, self.settings, usage_handler, message.action, run_id)
 
             state = await self.graph.ainvoke(graph_input, config, context=context)
 

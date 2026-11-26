@@ -109,6 +109,29 @@ async def test_approval_only_when_the_job_is_waiting(setup):
     assert (await client.post(url, json={"approved": False}, headers=auth(keys["rumbo-sur"]))).status_code == 409
 
 
+async def test_conversations_are_listed_per_agency_with_their_jobs(setup):
+    client, keys = setup
+    rumbo, andes = auth(keys["rumbo-sur"]), auth(keys["andes-travel"])
+    first = (await client.post("/v1/conversations", json={"client_reference": "C-1"}, headers=rumbo)).json()["conversation_id"]
+    second = (await client.post("/v1/conversations", json={"client_reference": "C-2"}, headers=rumbo)).json()["conversation_id"]
+    await client.post("/v1/conversations", json={}, headers=andes)
+    await client.post(f"/v1/conversations/{first}/messages", json={"text": "Cusco para 2"}, headers=rumbo)
+
+    listed = (await client.get("/v1/conversations", headers=rumbo)).json()
+    jobs = (await client.get(f"/v1/conversations/{first}/jobs", headers=rumbo)).json()
+
+    assert [c["conversation_id"] for c in listed] == [second, first]
+    assert [j["message"] for j in jobs] == ["Cusco para 2"]
+    assert (await client.get(f"/v1/conversations/{first}/jobs", headers=andes)).status_code == 404
+
+
+async def test_screen_is_served_and_demo_keys_are_off_by_default(setup):
+    client, _ = setup
+    app.state.settings = None
+    assert "Copiloto de cotización" in (await client.get("/")).text
+    assert (await client.get("/ui/config")).json()["demo_keys"] is None
+
+
 async def test_conversation_history_comes_from_the_checkpoint(setup):
     client, keys = setup
     conversation_id = (await client.post("/v1/conversations", json={}, headers=auth(keys["rumbo-sur"]))).json()["conversation_id"]

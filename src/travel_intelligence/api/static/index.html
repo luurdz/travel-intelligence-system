@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copiloto de cotización</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --panel-2: #f1f3f6; --border: #e2e5ea;
+    --text: #1c2330; --muted: #5d6675; --accent: #1f6feb; --accent-text: #ffffff;
+    --ok: #1a7f37; --ok-bg: #e6f4ea; --warn: #8a5a00; --warn-bg: #fff4d6;
+    --err: #b42318; --err-bg: #fdecea; --seller: #e8f0fe;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1218; --panel: #171b23; --panel-2: #1f2430; --border: #2b3240;
+      --text: #e6e9ef; --muted: #9aa3b2; --accent: #4c8dff; --accent-text: #0b0e13;
+      --ok: #4ac26b; --ok-bg: #16301f; --warn: #e3b341; --warn-bg: #33290f;
+      --err: #ff7b72; --err-bg: #3a1714; --seller: #1d2a44; --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 1px solid var(--border); background: var(--panel); border-radius: 8px; padding: 7px 12px; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  button.ghost { background: transparent; }
+  input, select, textarea { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; }
+  a { color: var(--accent); }
+
+  .app { display: grid; grid-template-rows: auto 1fr; height: 100vh; }
+  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--border); }
+  header h1 { font-size: 16px; margin: 0 8px 0 0; }
+  .rules { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--border); }
+  .spacer { flex: 1; }
+  .health { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--ok); } .dot.bad { background: var(--err); }
+
+  .body { display: grid; grid-template-columns: 260px 1fr; min-height: 0; }
+  .body.with-agents { grid-template-columns: 260px 1fr 320px; }
+  aside { border-right: 1px solid var(--border); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  .new-conv { padding: 12px; display: grid; gap: 8px; border-bottom: 1px solid var(--border); }
+  .conv-list { overflow: auto; padding: 6px; }
+  .conv { width: 100%; text-align: left; border: 1px solid transparent; background: transparent; display: grid; gap: 2px; margin-bottom: 2px; }
+  .conv:hover { background: var(--panel-2); }
+  .conv.active { background: var(--panel-2); border-color: var(--border); }
+  .conv small { color: var(--muted); }
+
+  main { display: grid; grid-template-rows: 1fr auto; min-height: 0; }
+  .thread { overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .empty { margin: auto; color: var(--muted); text-align: center; max-width: 420px; }
+  .seller { align-self: flex-end; max-width: 75%; background: var(--seller); padding: 9px 12px; border-radius: 12px 12px 2px 12px; white-space: pre-wrap; }
+  .card { align-self: stretch; max-width: 860px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow); }
+  .card h2 { font-size: 16px; margin: 0 0 2px; }
+  .card h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 14px 0 6px; }
+  .sub { color: var(--muted); }
+  .status { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+  .spinner { width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+  .answer { white-space: pre-wrap; }
+  table.price { border-collapse: collapse; width: 100%; max-width: 420px; }
+  table.price td { padding: 3px 0; } table.price td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  table.price tr.total td { font-weight: 600; border-top: 1px solid var(--border); padding-top: 6px; }
+  ol.days { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 6px; }
+  ol.days > li { display: grid; grid-template-columns: 58px 1fr; gap: 8px; }
+  ol.days b { color: var(--muted); font-weight: 600; }
+  ol.days ul { margin: 2px 0 0; padding-left: 18px; color: var(--muted); }
+  ul.plain { margin: 0; padding-left: 18px; }
+  .warnings { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 8px 12px; margin-top: 12px; }
+  .error { background: var(--err-bg); color: var(--err); border-radius: 8px; padding: 8px 12px; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+  .badge.ok { background: var(--ok-bg); color: var(--ok); } .badge.draft { background: var(--panel-2); color: var(--muted); }
+  .badge.wait { background: var(--warn-bg); color: var(--warn); }
+  .decision { display: grid; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .decision .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .decision input { flex: 1; min-width: 200px; }
+  .meta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; font-size: 12px; color: var(--muted); }
+  .sources { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .composer { border-top: 1px solid var(--border); background: var(--panel); padding: 10px 16px; display: grid; gap: 8px; }
+  .composer form { display: flex; gap: 8px; }
+  .composer textarea { flex: 1; resize: vertical; min-height: 44px; max-height: 160px; }
+  .examples { display: flex; gap: 6px; flex-wrap: wrap; }
+  .examples button { font-size: 12px; padding: 3px 9px; border-radius: 999px; }
+  .hint { font-size: 12px; color: var(--muted); }
+
+  .agents { border-left: 1px solid var(--border); background: var(--panel); overflow: auto; padding: 12px; }
+  .agents h2 { font-size: 14px; margin: 0 0 8px; }
+  .agent-msg { border-bottom: 1px solid var(--border); padding: 8px 0; font-size: 13px; white-space: pre-wrap; }
+  .agent-msg b { display: block; font-size: 12px; color: var(--muted); }
+
+  .key-form { display: flex; gap: 8px; }
+  @media (max-width: 860px) {
+    .body, .body.with-agents { grid-template-columns: 1fr; }
+    aside { max-height: 34vh; border-right: 0; border-bottom: 1px solid var(--border); }
+    .agents { border-left: 0; border-top: 1px solid var(--border); max-height: 40vh; }
+    .seller { max-width: 92%; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Copiloto de cotización</h1>
+    <span id="agency-picker"></span>
+    <span class="rules" id="rules"></span>
+    <span class="spacer"></span>
+    <label class="hint"><input type="checkbox" id="show-agents"> Ver agentes</label>
+    <span class="health"><span class="dot" id="health-dot"></span><span id="health-text">Conectando…</span></span>
+  </header>
+  <div class="body" id="body">
+    <aside>
+      <form class="new-conv" id="new-conv">
+        <input id="client-ref" maxlength="100" placeholder="Cliente (opcional), ej. C-1042">
+        <button class="primary" type="submit">Nueva conversación</button>
+      </form>
+      <div class="conv-list" id="conv-list"></div>
+    </aside>
+    <main>
+      <div class="thread" id="thread"></div>
+      <div class="composer">
+        <div class="examples" id="examples"></div>
+        <form id="composer">
+          <textarea id="message" maxlength="2000" placeholder="Escribí el pedido del cliente…" disabled></textarea>
+          <button class="primary" type="submit" id="send" disabled>Enviar</button>
+        </form>
+        <div class="hint" id="composer-hint">Elegí o creá una conversación.</div>
+      </div>
+    </main>
+    <section class="agents" id="agents" hidden>
+      <h2>Actividad de los agentes</h2>
+      <div id="agent-log"></div>
+    </section>
+  </div>
+</div>
+<script>
+"use strict";
+
+const POLL_MS = 2500;
+const EXAMPLES = {
+  "rumbo-sur": [
+    "Cotizá Cusco y Machu Picchu para 2 personas con upgrade de hotel, salida el 10 de mayo.",
+    "Cotizá Bariloche Clásico para 2 personas, salida el 18 de abril.",
+    "Un cliente cancela un paquete de 2000 dólares 20 días antes. ¿Cuánto se le devuelve?",
+  ],
+  "andes-travel": [
+    "Cotizá Aconcagua Trekking para 3 personas, salida el 12 de enero. Pagan por transferencia.",
+    "Cotizá Ruta del Vino para 2 personas en abril con habitación superior.",
+    "Cotizá Cusco y Machu Picchu para 2 personas en mayo.",
+  ],
+};
+const STATUS_TEXT = { PENDING: "En cola", RUNNING: "Trabajando", WAITING_APPROVAL: "Esperando tu aprobación", DONE: "Terminado", FAILED: "Falló" };
+const AGENT_NAMES = { supervisor: "Supervisor", researcher: "Investigador", analyst: "Analista", planner: "Planificador", copilot: "Copiloto", approval: "Aprobación" };
+
+const state = { keys: null, apiKey: null, agency: null, conversations: [], current: null, jobs: [], agentLog: [], traceUrl: null, timer: null };
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attrs)) {
+    if (value === null || value === undefined || value === false) continue;
+    if (name.startsWith("on")) node.addEventListener(name.slice(2), value);
+    else if (name === "class") node.className = value;
+    else node.setAttribute(name, value === true ? "" : value);
+  }
+  for (const child of children.flat()) {
+    if (child === null || child === undefined || child === false) continue;
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return node;
+}
+const $ = (id) => document.getElementById(id);
+const usd = (n) => new Intl.NumberFormat("es-AR", { style: "currency", currency: "USD", minimumFractionDigits: 2 }).format(n);
+const pct = (n) => `${Math.round(n * 100)}%`;
+const when = (iso) => new Date(iso).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" });
+const seconds = (job) => {
+  const end = ["PENDING", "RUNNING"].includes(job.status) ? Date.now() : new Date(job.updated_at);
+  return Math.max(0, Math.round((end - new Date(job.created_at)) / 1000));
+};
+
+function storageGet(key) { try { return sessionStorage.getItem(key); } catch { return null; } }
+function storageSet(key, value) { try { sessionStorage.setItem(key, value); } catch { /* private mode */ } }
+
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    ...options,
+    headers: { "Content-Type": "application/json", ...(state.apiKey ? { "X-API-Key": state.apiKey } : {}), ...(options.headers || {}) },
+  });
+  if (!response.ok) {
+    let detail = response.statusText;
+    try { detail = (await response.json()).detail; } catch { /* not json */ }
+    throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+  }
+  return response.status === 204 ? null : response.json();
+}
+
+// --- Agency ---
+
+function renderAgencyPicker() {
+  const picker = $("agency-picker");
+  picker.replaceChildren();
+  if (state.keys) {
+    const select = el("select", { "aria-label": "Agencia", onchange: (e) => selectAgency(e.target.value) },
+      Object.keys(state.keys).map((id) => el("option", { value: id, selected: state.agency?.agency_id === id }, id)));
+    picker.append(select);
+  } else {
+    const input = el("input", { type: "password", placeholder: "API key de la agencia", "aria-label": "API key" });
+    picker.append(el("form", { class: "key-form", onsubmit: (e) => { e.preventDefault(); useKey(input.value.trim()); } }, input, el("button", { type: "submit" }, "Entrar")));
+  }
+}
+
+async function selectAgency(agencyId) {
+  storageSet("agency", agencyId);
+  await useKey(state.keys[agencyId]);
+}
+
+async function useKey(key) {
+  state.apiKey = key;
+  try {
+    state.agency = await api("/v1/agency");
+  } catch (e) {
+    state.agency = null;
+    $("rules").replaceChildren(el("span", { class: "chip" }, `Key inválida: ${e.message}`));
+    return;
+  }
+  if (!state.keys) storageSet("apiKey", key);
+  const a = state.agency;
+  $("rules").replaceChildren(
+    el("span", { class: "chip" }, a.name),
+    el("span", { class: "chip" }, `Seña ${pct(a.deposit_rate)}`),
+    el("span", { class: "chip" }, `Contado −${pct(a.cash_discount_rate)}`),
+    el("span", { class: "chip" }, `Temporada alta +${pct(a.high_season_surcharge)}`),
+  );
+  $("examples").replaceChildren(...(EXAMPLES[a.agency_id] || []).map((text) =>
+    el("button", { type: "button", title: text, onclick: () => { $("message").value = text; $("message").focus(); } }, text.length > 48 ? text.slice(0, 46) + "…" : text)));
+  state.current = null;
+  state.jobs = [];
+  await loadConversations();
+  renderThread();
+}
+
+// --- Conversations ---
+
+async function loadConversations() {
+  state.conversations = await api("/v1/conversations");
+  renderConversations();
+}
+
+function renderConversations() {
+  $("conv-list").replaceChildren(...state.conversations.map((c) =>
+    el("button", { class: `conv ${state.current?.conversation_id === c.conversation_id ? "active" : ""}`, onclick: () => openConversation(c.conversation_id) },
+      el("span", {}, c.client_reference || "Sin referencia", c.active_job_id ? el("span", { class: "badge wait", style: "margin-left:6px" }, "activa") : null),
+      el("small", {}, when(c.created_at)))));
+  if (!state.conversations.length) $("conv-list").append(el("p", { class: "hint", style: "padding:8px" }, "Todavía no hay conversaciones."));
+}
+
+async function createConversation(event) {
+  event.preventDefault();
+  if (!state.agency) return;
+  const ref = $("client-ref").value.trim();
+  const conversation = await api("/v1/conversations", { method: "POST", body: JSON.stringify({ client_reference: ref || null }) });
+  $("client-ref").value = "";
+  await loadConversations();
+  await openConversation(conversation.conversation_id);
+  $("message").focus();
+}
+
+async function openConversation(conversationId) {
+  state.current = state.conversations.find((c) => c.conversation_id === conversationId) || { conversation_id: conversationId };
+  renderConversations();
+  await refresh();
+}
+
+// --- Thread ---
+
+async function refresh() {
+  clearTimeout(state.timer);
+  if (!state.current) return;
+  const id = state.current.conversation_id;
+  try {
+    const [jobs, detail] = await Promise.all([
+      api(`/v1/conversations/${id}/jobs`),
+      api(`/v1/conversations/${id}?include_agents=true`),
+    ]);
+    if (state.current?.conversation_id !== id) return;
+    state.jobs = jobs;
+    state.agentLog = detail.messages.filter((m) => m.role === "agent");
+    state.current = detail;
+  } catch (e) {
+    $("thread").replaceChildren(el("div", { class: "card error" }, `No se pudo cargar la conversación: ${e.message}`));
+    return;
+  }
+  renderThread();
+  renderAgentLog();
+  const working = state.jobs.some((j) => j.status === "PENDING" || j.status === "RUNNING");
+  if (working) state.timer = setTimeout(refresh, POLL_MS);
+  else if (state.conversations.find((c) => c.conversation_id === id)?.active_job_id !== state.current.active_job_id) loadConversations();
+}
+
+function renderThread() {
+  const thread = $("thread");
+  if (!state.agency) {
+    thread.replaceChildren(el("div", { class: "empty" }, el("h2", {}, "Copiloto de cotización"), el("p", {}, "Ingresá la API key de tu agencia para empezar.")));
+    setComposer(false, "");
+    return;
+  }
+  if (!state.current) {
+    thread.replaceChildren(el("div", { class: "empty" },
+      el("h2", {}, state.agency.name),
+      el("p", {}, "Creá una conversación por cliente. Escribí el pedido como te llegó y el copiloto arma la propuesta con los documentos de la agencia: precio, itinerario, condiciones y fuentes. Vos decidís si se envía.")));
+    setComposer(false, "Elegí o creá una conversación.");
+    return;
+  }
+  const items = state.jobs.flatMap((job) => [el("div", { class: "seller" }, job.message), renderJob(job)]);
+  if (!items.length) items.push(el("div", { class: "empty" }, el("p", {}, "Escribí el primer pedido de este cliente.")));
+  const atBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
+  thread.replaceChildren(...items);
+  if (atBottom || state.jobs.length) thread.scrollTop = thread.scrollHeight;
+  const busy = state.jobs.some((j) => !["DONE", "FAILED"].includes(j.status));
+  const waiting = state.jobs.some((j) => j.status === "WAITING_APPROVAL");
+  setComposer(!busy, waiting ? "Aprobá o rechazá la propuesta para seguir." : busy ? "El copiloto está trabajando en el pedido." : "Enter envía · Shift+Enter nueva línea");
+}
+
+function setComposer(enabled, hint) {
+  $("message").disabled = !enabled;
+  $("send").disabled = !enabled;
+  $("composer-hint").textContent = hint;
+}
+
+function lastStep() {
+  const supervisor = [...state.agentLog].reverse().find((m) => m.name === "supervisor");
+  return supervisor ? supervisor.text.replace(/^-> /, "→ ") : null;
+}
+
+function renderJob(job) {
+  if (job.status === "PENDING" || job.status === "RUNNING") {
+    const step = job.status === "RUNNING" ? lastStep() : null;
+    return el("div", { class: "card" },
+      el("div", { class: "status" }, el("span", { class: "spinner", "aria-hidden": "true" }), el("span", {}, STATUS_TEXT[job.status], " · ", `${seconds(job)} s`)),
+      step ? el("p", { class: "sub", style: "margin:8px 0 0" }, "Último paso del supervisor: ", step) : null);
+  }
+  if (job.status === "FAILED") {
+    return el("div", { class: "card" }, el("div", { class: "error" }, "El pedido falló: ", job.error || "error desconocido"), meta(job));
+  }
+  if (job.status === "WAITING_APPROVAL" && job.approval_request) {
+    return el("div", { class: "card" }, proposalView(job.approval_request), decisionForm(job), meta(job));
+  }
+  const result = job.result || {};
+  if (result.proposal) {
+    const approved = result.booking_status === "approved";
+    return el("div", { class: "card" },
+      el("div", { style: "margin-bottom:8px" }, el("span", { class: `badge ${approved ? "ok" : "draft"}` }, approved ? "Aprobada: enviada al cliente, reserva registrada esperando la seña" : "Borrador: no se envió"),
+        job.approval_note ? el("span", { class: "sub" }, ` · Nota: ${job.approval_note}`) : null),
+      proposalView(result.proposal), meta(job));
+  }
+  return el("div", { class: "card" }, el("div", { class: "answer" }, result.answer || "Sin respuesta."),
+    result.sources?.length ? el("div", { class: "sources", style: "margin-top:10px" }, result.sources.map((s) => el("span", { class: "chip" }, s))) : null,
+    meta(job));
+}
+
+function proposalView(p) {
+  const c = p.cost;
+  const rows = [["Precio por persona", usd(c.price_per_person)]];
+  if (c.high_season) rows.push([`Temporada alta (+${pct(c.high_season_surcharge)})`, "incluida"]);
+  if (c.extra_per_night) rows.push([`Extras por noche y persona`, usd(c.extra_per_night)]);
+  rows.push([`Subtotal (${c.people} pax × ${c.nights} noches)`, usd(c.subtotal)]);
+  if (c.discount) rows.push(["Descuento por pago contado", `−${usd(c.discount)}`]);
+  return el("div", {},
+    el("h2", {}, p.package_name),
+    el("div", { class: "sub" }, `${p.agency_name} · ${p.people} pasajero(s) · ${p.nights} noches`),
+    el("h3", {}, "Precio"),
+    el("table", { class: "price" },
+      rows.map(([k, v]) => el("tr", {}, el("td", {}, k), el("td", {}, v))),
+      el("tr", { class: "total" }, el("td", {}, "Total"), el("td", {}, usd(c.total))),
+      el("tr", {}, el("td", {}, `Seña (${pct(c.deposit_rate)})`), el("td", {}, usd(c.deposit))),
+      el("tr", {}, el("td", {}, "Saldo"), el("td", {}, usd(c.balance)))),
+    p.itinerary.length ? [el("h3", {}, "Itinerario"),
+      el("ol", { class: "days" }, p.itinerary.map((d) => el("li", {}, el("b", {}, `Día ${d.day}`),
+        el("div", {}, d.title, d.activities.length ? el("ul", {}, d.activities.map((a) => el("li", {}, a))) : null))))] : null,
+    p.includes.length ? [el("h3", {}, "Incluye"), el("ul", { class: "plain" }, p.includes.map((i) => el("li", {}, i)))] : null,
+    p.conditions.length ? [el("h3", {}, "Condiciones"), el("ul", { class: "plain" }, p.conditions.map((i) => el("li", {}, i)))] : null,
+    p.sources.length ? [el("h3", {}, "Fuentes"), el("div", { class: "sources" }, p.sources.map((s) => el("span", { class: "chip" }, s)))] : null,
+    p.warnings.length ? el("div", { class: "warnings" }, el("b", {}, "Revisar antes de enviar"), el("ul", { class: "plain" }, p.warnings.map((w) => el("li", {}, w)))) : null);
+}
+
+function decisionForm(job) {
+  const note = el("input", { maxlength: 500, placeholder: "Nota (opcional)", "aria-label": "Nota del vendedor" });
+  const decide = async (approved, buttons) => {
+    buttons.forEach((b) => (b.disabled = true));
+    try {
+      await api(`/v1/jobs/${job.job_id}/approval`, { method: "POST", body: JSON.stringify({ approved, note: note.value.trim() || null }) });
+    } catch (e) {
+      alert(`No se pudo registrar la decisión: ${e.message}`);
+    }
+    await refresh();
+  };
+  const approve = el("button", { class: "primary", type: "button" }, "Aprobar y enviar");
+  const reject = el("button", { type: "button" }, "Dejar como borrador");
+  approve.addEventListener("click", () => decide(true, [approve, reject]));
+  reject.addEventListener("click", () => decide(false, [approve, reject]));
+  return el("div", { class: "decision" },
+    el("span", { class: "badge wait" }, "Esperando tu aprobación"),
+    el("div", { class: "row" }, note, approve, reject));
+}
+
+function meta(job) {
+  const u = job.usage;
+  const links = state.traceUrl ? job.trace_run_ids.map((id, i) =>
+    el("a", { href: state.traceUrl.replace("{run_id}", id), target: "_blank", rel: "noopener" }, job.trace_run_ids.length > 1 ? `Traza ${i + 1}` : "Ver traza en LangSmith")) : [];
+  return el("div", { class: "meta" },
+    el("span", { title: "Desde que se envió el pedido; incluye la espera de la aprobación" }, `${seconds(job)} s desde el pedido`),
+    el("span", {}, `${u.llm_calls} llamadas al LLM`),
+    el("span", {}, `${(u.input_tokens + u.output_tokens).toLocaleString("es-AR")} tokens`),
+    el("span", {}, `USD ${u.cost_usd.toFixed(4)}`),
+    ...links);
+}
+
+function renderAgentLog() {
+  $("agent-log").replaceChildren(...(state.agentLog.length ? state.agentLog.map((m) =>
+    el("div", { class: "agent-msg" }, el("b", {}, AGENT_NAMES[m.name] || m.name || "agente"), m.text)) : [el("p", { class: "hint" }, "Sin actividad todavía.")]));
+}
+
+async function sendMessage(event) {
+  event.preventDefault();
+  const text = $("message").value.trim();
+  if (!state.current || text.length < 3) return;
+  setComposer(false, "Enviando…");
+  try {
+    await api(`/v1/conversations/${state.current.conversation_id}/messages`, { method: "POST", body: JSON.stringify({ text }) });
+    $("message").value = "";
+  } catch (e) {
+    alert(`No se pudo enviar: ${e.message}`);
+  }
+  await loadConversations();
+  await refresh();
+}
+
+// --- Startup ---
+
+async function checkHealth() {
+  try {
+    const health = await api("/health");
+    $("health-dot").className = `dot ${health.status === "ok" ? "ok" : "bad"}`;
+    $("health-text").textContent = `API ${health.version} · Redis ${health.redis ? "ok" : "caído"} · trazas ${health.tracing ? "on" : "off"}`;
+  } catch {
+    $("health-dot").className = "dot bad";
+    $("health-text").textContent = "API no disponible";
+  }
+}
+
+async function start() {
+  $("new-conv").addEventListener("submit", createConversation);
+  $("composer").addEventListener("submit", sendMessage);
+  $("message").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("composer").requestSubmit(); } });
+  $("show-agents").addEventListener("change", (e) => {
+    $("agents").hidden = !e.target.checked;
+    $("body").classList.toggle("with-agents", e.target.checked);
+  });
+  checkHealth();
+  setInterval(checkHealth, 30000);
+  const config = await api("/ui/config").catch(() => ({}));
+  state.keys = config.demo_keys || null;
+  state.traceUrl = config.trace_url_template || null;
+  renderAgencyPicker();
+  if (state.keys) {
+    const saved = storageGet("agency");
+    const agencyId = saved && state.keys[saved] ? saved : Object.keys(state.keys)[0];
+    await selectAgency(agencyId);
+    renderAgencyPicker();
+  } else if (storageGet("apiKey")) {
+    await useKey(storageGet("apiKey"));
+  } else {
+    renderThread();
+  }
+}
+
+start();
+</script>
+</body>
+</html>

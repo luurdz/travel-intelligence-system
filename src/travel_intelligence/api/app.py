@@ -1,11 +1,15 @@
 """API REST del copiloto. Cada agencia se autentica con su API key en el header X-API-Key."""
 
+import asyncio
+import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from importlib.metadata import version
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Security, status
+from fastapi.responses import FileResponse
 from fastapi.security import APIKeyHeader
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 
@@ -20,24 +24,30 @@ from travel_intelligence.api.schemas import (
     HealthOut,
     JobAccepted,
     MessageCreate,
+    UiConfig,
 )
 from travel_intelligence.jobs.checkpointer import open_checkpointer
 from travel_intelligence.jobs.models import Conversation, Job, JobStatus
 from travel_intelligence.jobs.store import ConversationBusyError, JobStore
 from travel_intelligence.logging_config import configure_logging
-from travel_intelligence.observability import configure_tracing
+from travel_intelligence.observability import configure_tracing, resolve_trace_url_template
 from travel_intelligence.redis_client import connect_redis
 from travel_intelligence.settings import get_settings
 
 VISIBLE_AGENTS = ("copilot", "approval")
 API_VERSION = version("travel-intelligence-system")
+STATIC_DIR = Path(__file__).parent / "static"
+DEMO_KEYS_FILE = Path(".agency_keys.json")
+LOCAL_HOSTS = ("127.0.0.1", "::1", "localhost")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     configure_logging(settings)
+    app.state.settings = settings
     app.state.tracing = configure_tracing(settings)
+    app.state.trace_url_template = await asyncio.to_thread(resolve_trace_url_template, settings)
     app.state.redis = connect_redis(settings)
     app.state.store = JobStore(app.state.redis, settings.job_ttl_seconds)
     async with open_checkpointer(settings) as checkpointer:
@@ -102,6 +112,23 @@ async def health(request: Request) -> HealthOut:
     return HealthOut(status="ok" if redis_ok else "degraded", redis=redis_ok, tracing=request.app.state.tracing, version=API_VERSION)
 
 
+@app.get("/", include_in_schema=False)
+async def screen() -> FileResponse:
+    """Pantalla web del copiloto para el vendedor."""
+    return FileResponse(STATIC_DIR / "index.html")
+
+
+@app.get("/ui/config", response_model=UiConfig, tags=["system"])
+async def ui_config(request: Request) -> UiConfig:
+    """Configuración de la pantalla. Las keys locales solo se entregan con DEMO_LOCAL_KEYS=true y a pedidos desde la misma máquina."""
+    settings = getattr(request.app.state, "settings", None)
+    demo_keys = None
+    is_local = request.client is not None and request.client.host in LOCAL_HOSTS
+    if settings is not None and settings.demo_local_keys and is_local and DEMO_KEYS_FILE.exists():
+        demo_keys = json.loads(DEMO_KEYS_FILE.read_text(encoding="utf-8"))
+    return UiConfig(demo_keys=demo_keys, trace_url_template=getattr(request.app.state, "trace_url_template", None))
+
+
 @app.get("/v1/agency", response_model=AgencyOut, tags=["agency"])
 async def current_agency(agency: Agency) -> AgencyOut:
     return AgencyOut(**agency.model_dump())
@@ -111,6 +138,18 @@ async def current_agency(agency: Agency) -> AgencyOut:
 async def create_conversation(body: ConversationCreate, agency: Agency, store: Store) -> ConversationOut:
     conversation = await store.create_conversation(agency.agency_id, body.client_reference)
     return ConversationOut(**conversation.model_dump())
+
+
+@app.get("/v1/conversations", response_model=list[ConversationOut], tags=["conversations"])
+async def list_conversations(agency: Agency, store: Store) -> list[ConversationOut]:
+    """Conversaciones de la agencia, de la más nueva a la más vieja (sin mensajes)."""
+    return [ConversationOut(**c.model_dump()) for c in await store.list_conversations(agency.agency_id)]
+
+
+@app.get("/v1/conversations/{conversation_id}/jobs", response_model=list[Job], tags=["conversations"])
+async def list_conversation_jobs(conversation_id: str, agency: Agency, store: Store) -> list[Job]:
+    """Un job por pedido del vendedor, en orden, con su propuesta, decisión y uso."""
+    return await store.list_jobs(await load_conversation(store, agency, conversation_id))
 
 
 @app.get("/v1/conversations/{conversation_id}", response_model=ConversationOut, tags=["conversations"])

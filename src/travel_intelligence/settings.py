@@ -58,6 +58,9 @@ class Settings(BaseSettings):
     prompt_version: str = "v1"
     log_level: str = "INFO"
 
+    # Pantalla web: solo en una máquina de desarrollo, la pantalla puede leer las API keys de .agency_keys.json
+    demo_local_keys: bool = False
+
     @model_validator(mode="after")
     def check_api_keys(self) -> "Settings":
         for setting, provider in (("LLM_PROVIDER", self.llm_provider), ("EMBEDDING_PROVIDER", self.embedding_provider)):

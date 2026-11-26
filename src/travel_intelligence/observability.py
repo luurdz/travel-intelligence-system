@@ -2,6 +2,7 @@
 
 import logging
 import os
+import uuid
 
 from langchain_core.callbacks import UsageMetadataCallbackHandler
 from langchain_core.runnables import RunnableConfig
@@ -30,9 +31,12 @@ def thread_id(job: Job) -> str:
     return f"{job.agency_id}:{job.conversation_id}"
 
 
-def build_run_config(job: Job, settings: Settings, usage_handler: UsageMetadataCallbackHandler, action: str) -> RunnableConfig:
+def build_run_config(
+    job: Job, settings: Settings, usage_handler: UsageMetadataCallbackHandler, action: str, run_id: uuid.UUID
+) -> RunnableConfig:
     return {
         "configurable": {"thread_id": thread_id(job)},
+        "run_id": run_id,
         "callbacks": [usage_handler],
         "run_name": f"quote-{job.agency_id}-{job.job_id[:8]}",
         "tags": [f"agency:{job.agency_id}", f"prompt:{settings.prompt_version}", f"action:{action}"],
@@ -44,6 +48,21 @@ def build_run_config(job: Job, settings: Settings, usage_handler: UsageMetadataC
             "llm_model": settings.llm_model,
         },
     }
+
+
+def resolve_trace_url_template(settings: Settings) -> str | None:
+    """URL de una traza en LangSmith con {run_id} para completar. Llama a la API de LangSmith: usar al arrancar."""
+    if not settings.langsmith_tracing or settings.langsmith_api_key is None:
+        return None
+    from langsmith import Client
+
+    try:
+        client = Client(api_key=settings.langsmith_api_key.get_secret_value())
+        project = client.read_project(project_name=settings.langsmith_project)
+        return f"{client._host_url}/o/{project.tenant_id}/projects/p/{project.id}/r/{{run_id}}?poll=true"
+    except Exception as e:
+        logger.warning("Could not resolve the LangSmith project URL: %s", e)
+        return None
 
 
 def usage_from_handler(handler: UsageMetadataCallbackHandler, settings: Settings, llm_calls: int) -> Usage:
