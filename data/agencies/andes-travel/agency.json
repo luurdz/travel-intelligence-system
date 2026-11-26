@@ -1,0 +1,7 @@
+{
+  "agency_id": "andes-travel",
+  "name": "Andes Travel",
+  "deposit_rate": 0.40,
+  "cash_discount_rate": 0.08,
+  "high_season_surcharge": 0.20
+}
