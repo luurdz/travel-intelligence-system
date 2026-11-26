@@ -1,0 +1,232 @@
+[
+  {
+    "run_id": "01a21885-99d0-77ed-9880-ecdf9ecc5b7a",
+    "name": "quote-rumbo-sur-6b051ae5",
+    "status": "success",
+    "start_time": "2026-11-26T15:42:18.576506+00:00",
+    "latency_seconds": 0.8,
+    "total_tokens": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "tags": [
+      "action:resume",
+      "agency:rumbo-sur",
+      "prompt:v1"
+    ],
+    "metadata": {
+      "agency_id": "rumbo-sur",
+      "conversation_id": "ce216650-1c30-442e-b3b0-048497c07ac4",
+      "job_id": "6b051ae5-6919-478e-852e-653885d50bb8",
+      "llm_model": "gemini-flash-lite-latest",
+      "prompt_version": "v1"
+    },
+    "error": null
+  },
+  {
+    "run_id": "01a21885-26c2-7378-bec2-895cc42cae62",
+    "name": "quote-rumbo-sur-6b051ae5",
+    "status": "success",
+    "start_time": "2026-11-26T15:41:49.122462+00:00",
+    "latency_seconds": 29.0,
+    "total_tokens": 5924,
+    "prompt_tokens": 5618,
+    "completion_tokens": 306,
+    "tags": [
+      "action:run",
+      "agency:rumbo-sur",
+      "prompt:v1"
+    ],
+    "metadata": {
+      "agency_id": "rumbo-sur",
+      "conversation_id": "ce216650-1c30-442e-b3b0-048497c07ac4",
+      "job_id": "6b051ae5-6919-478e-852e-653885d50bb8",
+      "llm_model": "gemini-flash-lite-latest",
+      "prompt_version": "v1"
+    },
+    "error": null
+  },
+  {
+    "run_id": "01a21884-7282-713f-b950-e6817a8872db",
+    "name": "quote-rumbo-sur-249fdbce",
+    "status": "success",
+    "start_time": "2026-11-26T15:41:02.978749+00:00",
+    "latency_seconds": 0.8,
+    "total_tokens": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "tags": [
+      "agency:rumbo-sur",
+      "prompt:v1",
+      "action:resume"
+    ],
+    "metadata": {
+      "agency_id": "rumbo-sur",
+      "conversation_id": "ce216650-1c30-442e-b3b0-048497c07ac4",
+      "job_id": "249fdbce-26df-45bc-8b29-96476e669e02",
+      "llm_model": "gemini-flash-lite-latest",
+      "prompt_version": "v1"
+    },
+    "error": null
+  },
+  {
+    "run_id": "01a21883-3235-72f6-8d9e-7299e566e10d",
+    "name": "quote-rumbo-sur-249fdbce",
+    "status": "success",
+    "start_time": "2026-11-26T15:39:40.981766+00:00",
+    "latency_seconds": 79.1,
+    "total_tokens": 26070,
+    "prompt_tokens": 24425,
+    "completion_tokens": 1645,
+    "tags": [
+      "agency:rumbo-sur",
+      "action:run",
+      "prompt:v1"
+    ],
+    "metadata": {
+      "agency_id": "rumbo-sur",
+      "conversation_id": "ce216650-1c30-442e-b3b0-048497c07ac4",
+      "job_id": "249fdbce-26df-45bc-8b29-96476e669e02",
+      "llm_model": "gemini-flash-lite-latest",
+      "prompt_version": "v1"
+    },
+    "error": null
+  },
+  {
+    "run_id": "01a21883-21cc-7437-8dd9-e6629441056f",
+    "name": "quote-andes-travel-1ab13f44",
+    "status": "success",
+    "start_time": "2026-11-26T15:39:36.780734+00:00",
+    "latency_seconds": 0.6,
+    "total_tokens": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "tags": [
+      "agency:andes-travel",
+      "prompt:v1",
+      "action:resume"
+    ],
+    "metadata": {
+      "agency_id": "andes-travel",
+      "conversation_id": "12e544ca-1196-4780-b793-993b24d74a12",
+      "job_id": "1ab13f44-d096-44fe-b591-c4053ea1d2ab",
+      "llm_model": "gemini-flash-lite-latest",
+      "prompt_version": "v1"
+    },
+    "error": null
+  },
+  {
+    "run_id": "01a21882-699d-72ef-a3ed-fdb2a228a60b",
+    "name": "quote-rumbo-sur-a45d2a61",
+    "status": "success",
+    "start_time": "2026-11-26T15:38:49.629228+00:00",
+    "latency_seconds": 0.6,
+    "total_tokens": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "tags": [
+      "agency:rumbo-sur",
+      "prompt:v1",
+      "action:resume"
+    ],
+    "metadata": {
+      "agency_id": "rumbo-sur",
+      "conversation_id": "0aa4eda5-a560-4aff-853d-826c351ca5e9",
+      "job_id": "a45d2a61-94e8-4a29-bd0c-d86612abc6c3",
+      "llm_model": "gemini-flash-lite-latest",
+      "prompt_version": "v1"
+    },
+    "error": null
+  },
+  {
+    "run_id": "01a2187f-28f7-7293-9b53-2e2ef0721dbc",
+    "name": "quote-rumbo-sur-a45d2a61",
+    "status": "success",
+    "start_time": "2026-11-26T15:35:16.471425+00:00",
+    "latency_seconds": 212.2,
+    "total_tokens": 21152,
+    "prompt_tokens": 19343,
+    "completion_tokens": 1809,
+    "tags": [
+      "agency:rumbo-sur",
+      "action:run",
+      "prompt:v1"
+    ],
+    "metadata": {
+      "agency_id": "rumbo-sur",
+      "conversation_id": "0aa4eda5-a560-4aff-853d-826c351ca5e9",
+      "job_id": "a45d2a61-94e8-4a29-bd0c-d86612abc6c3",
+      "llm_model": "gemini-flash-lite-latest",
+      "prompt_version": "v1"
+    },
+    "error": null
+  },
+  {
+    "run_id": "01a2187f-28f5-702b-b750-4b813dd0854f",
+    "name": "quote-rumbo-sur-e4842764",
+    "status": "success",
+    "start_time": "2026-11-26T15:35:16.469923+00:00",
+    "latency_seconds": 77.3,
+    "total_tokens": 5427,
+    "prompt_tokens": 4693,
+    "completion_tokens": 734,
+    "tags": [
+      "agency:rumbo-sur",
+      "action:run",
+      "prompt:v1"
+    ],
+    "metadata": {
+      "agency_id": "rumbo-sur",
+      "conversation_id": "afd95d0d-4fd5-4ccc-892e-cd3b87a132cd",
+      "job_id": "e4842764-7788-47b5-8915-815db0050c3e",
+      "llm_model": "gemini-flash-lite-latest",
+      "prompt_version": "v1"
+    },
+    "error": null
+  },
+  {
+    "run_id": "01a2187f-2711-7149-a416-4125b038227e",
+    "name": "quote-andes-travel-3ae78623",
+    "status": "success",
+    "start_time": "2026-11-26T15:35:15.985342+00:00",
+    "latency_seconds": 167.4,
+    "total_tokens": 12948,
+    "prompt_tokens": 12561,
+    "completion_tokens": 387,
+    "tags": [
+      "action:run",
+      "prompt:v1",
+      "agency:andes-travel"
+    ],
+    "metadata": {
+      "agency_id": "andes-travel",
+      "conversation_id": "744c1396-d54c-4c90-88e2-f164b9078096",
+      "job_id": "3ae78623-c896-4319-88c5-70449007ba24",
+      "llm_model": "gemini-flash-lite-latest",
+      "prompt_version": "v1"
+    },
+    "error": null
+  },
+  {
+    "run_id": "01a2187f-26b9-7177-8965-f1ed8055d9b4",
+    "name": "quote-andes-travel-1ab13f44",
+    "status": "success",
+    "start_time": "2026-11-26T15:35:15.897262+00:00",
+    "latency_seconds": 258.7,
+    "total_tokens": 18348,
+    "prompt_tokens": 16372,
+    "completion_tokens": 1976,
+    "tags": [
+      "action:run",
+      "prompt:v1",
+      "agency:andes-travel"
+    ],
+    "metadata": {
+      "agency_id": "andes-travel",
+      "conversation_id": "12e544ca-1196-4780-b793-993b24d74a12",
+      "job_id": "1ab13f44-d096-44fe-b591-c4053ea1d2ab",
+      "llm_model": "gemini-flash-lite-latest",
+      "prompt_version": "v1"
+    },
+    "error": null
+  }
+]

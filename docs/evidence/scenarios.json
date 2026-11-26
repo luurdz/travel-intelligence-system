@@ -1,0 +1,1319 @@
+{
+  "scenarios": [
+    {
+      "id": 1,
+      "name": "Cotización completa aprobada",
+      "agency": "rumbo-sur",
+      "message": "Cotizá el paquete Cusco y Machu Picchu para 2 personas con upgrade de hotel, salida el 10 de mayo. Pagan con tarjeta.",
+      "approval": {
+        "approved": true,
+        "note": "Enviar al cliente hoy"
+      },
+      "conversation_id": "0aa4eda5-a560-4aff-853d-826c351ca5e9",
+      "turns": [
+        {
+          "message": "Cotizá el paquete Cusco y Machu Picchu para 2 personas con upgrade de hotel, salida el 10 de mayo. Pagan con tarjeta.",
+          "seconds": 223.9,
+          "proposal_for_approval": {
+            "agency_name": "Rumbo Sur Viajes",
+            "package_name": "Cusco y Machu Picchu",
+            "people": 2,
+            "nights": 7,
+            "cost": {
+              "price_per_person": 1950.0,
+              "people": 2,
+              "nights": 7,
+              "extra_per_night": 35.0,
+              "high_season": false,
+              "pays_in_cash": false,
+              "high_season_surcharge": 0.0,
+              "subtotal": 4390.0,
+              "discount": 0.0,
+              "total": 4390.0,
+              "deposit_rate": 0.3,
+              "deposit": 1317.0,
+              "balance": 3073.0,
+              "currency": "USD"
+            },
+            "includes": [
+              "Hotel tres estrellas con desayuno",
+              "Tren a Aguas Calientes",
+              "Vuelos de ida y vuelta",
+              "Alojamiento",
+              "Traslados entre el aeropuerto y el hotel",
+              "Seguro de viaje Básico en los destinos internacionales"
+            ],
+            "itinerary": [
+              {
+                "day": 1,
+                "title": "Llegada a Cusco",
+                "activities": [
+                  "Traslado del aeropuerto al hotel",
+                  "Día libre para aclimatación"
+                ]
+              },
+              {
+                "day": 2,
+                "title": "Valle Sagrado",
+                "activities": [
+                  "Excursión al Valle Sagrado"
+                ]
+              },
+              {
+                "day": 3,
+                "title": "Machu Picchu",
+                "activities": [
+                  "Tren a Aguas Calientes",
+                  "Entrada a Machu Picchu con guía"
+                ]
+              },
+              {
+                "day": 4,
+                "title": "Día libre",
+                "activities": []
+              },
+              {
+                "day": 5,
+                "title": "Día libre",
+                "activities": []
+              },
+              {
+                "day": 6,
+                "title": "Día libre",
+                "activities": []
+              },
+              {
+                "day": 7,
+                "title": "Día libre",
+                "activities": []
+              },
+              {
+                "day": 8,
+                "title": "Regreso",
+                "activities": [
+                  "Traslado del hotel al aeropuerto"
+                ]
+              }
+            ],
+            "conditions": [
+              "Las entradas a Machu Picchu tienen cupo diario, así que la reserva debe confirmarse al menos 45 días antes de la salida.",
+              "Por la altura de Cusco, se recomienda no planificar actividades exigentes el primer día.",
+              "Pagos: Para confirmar una reserva se pide una seña del 30% del valor del paquete. El saldo debe pagarse como máximo 20 días antes de la salida. Se aceptan tarjetas de crédito con hasta 3 cuotas sin interés en los internacionales.",
+              "Cancelación: Más de 30 días antes de la salida: se reintegra el 100% del valor del paquete, menos un cargo administrativo fijo de 50 dólares por persona. Entre 30 y 15 días antes: se reintegra el 70% del valor del paquete. Entre 14 y 7 días antes: se reintegra el 40% del valor del paquete. Menos de 7 días antes, o si el pasajero no se presenta: no hay reembolso."
+            ],
+            "sources": [
+              "paquetes_y_destinos.md",
+              "politica_de_cancelacion.md",
+              "pagos_y_facturacion.md",
+              "seguro_de_viaje.md"
+            ],
+            "warnings": []
+          },
+          "job": {
+            "job_id": "a45d2a61-94e8-4a29-bd0c-d86612abc6c3",
+            "agency_id": "rumbo-sur",
+            "conversation_id": "0aa4eda5-a560-4aff-853d-826c351ca5e9",
+            "status": "DONE",
+            "message": "Cotizá el paquete Cusco y Machu Picchu para 2 personas con upgrade de hotel, salida el 10 de mayo. Pagan con tarjeta.",
+            "created_at": "2026-11-26T15:35:08.964979+00:00",
+            "updated_at": "2026-11-26T15:38:50.231213+00:00",
+            "approval_request": {
+              "agency_name": "Rumbo Sur Viajes",
+              "package_name": "Cusco y Machu Picchu",
+              "people": 2,
+              "nights": 7,
+              "cost": {
+                "price_per_person": 1950.0,
+                "people": 2,
+                "nights": 7,
+                "extra_per_night": 35.0,
+                "high_season": false,
+                "pays_in_cash": false,
+                "high_season_surcharge": 0.0,
+                "subtotal": 4390.0,
+                "discount": 0.0,
+                "total": 4390.0,
+                "deposit_rate": 0.3,
+                "deposit": 1317.0,
+                "balance": 3073.0,
+                "currency": "USD"
+              },
+              "includes": [
+                "Hotel tres estrellas con desayuno",
+                "Tren a Aguas Calientes",
+                "Vuelos de ida y vuelta",
+                "Alojamiento",
+                "Traslados entre el aeropuerto y el hotel",
+                "Seguro de viaje Básico en los destinos internacionales"
+              ],
+              "itinerary": [
+                {
+                  "day": 1,
+                  "title": "Llegada a Cusco",
+                  "activities": [
+                    "Traslado del aeropuerto al hotel",
+                    "Día libre para aclimatación"
+                  ]
+                },
+                {
+                  "day": 2,
+                  "title": "Valle Sagrado",
+                  "activities": [
+                    "Excursión al Valle Sagrado"
+                  ]
+                },
+                {
+                  "day": 3,
+                  "title": "Machu Picchu",
+                  "activities": [
+                    "Tren a Aguas Calientes",
+                    "Entrada a Machu Picchu con guía"
+                  ]
+                },
+                {
+                  "day": 4,
+                  "title": "Día libre",
+                  "activities": []
+                },
+                {
+                  "day": 5,
+                  "title": "Día libre",
+                  "activities": []
+                },
+                {
+                  "day": 6,
+                  "title": "Día libre",
+                  "activities": []
+                },
+                {
+                  "day": 7,
+                  "title": "Día libre",
+                  "activities": []
+                },
+                {
+                  "day": 8,
+                  "title": "Regreso",
+                  "activities": [
+                    "Traslado del hotel al aeropuerto"
+                  ]
+                }
+              ],
+              "conditions": [
+                "Las entradas a Machu Picchu tienen cupo diario, así que la reserva debe confirmarse al menos 45 días antes de la salida.",
+                "Por la altura de Cusco, se recomienda no planificar actividades exigentes el primer día.",
+                "Pagos: Para confirmar una reserva se pide una seña del 30% del valor del paquete. El saldo debe pagarse como máximo 20 días antes de la salida. Se aceptan tarjetas de crédito con hasta 3 cuotas sin interés en los internacionales.",
+                "Cancelación: Más de 30 días antes de la salida: se reintegra el 100% del valor del paquete, menos un cargo administrativo fijo de 50 dólares por persona. Entre 30 y 15 días antes: se reintegra el 70% del valor del paquete. Entre 14 y 7 días antes: se reintegra el 40% del valor del paquete. Menos de 7 días antes, o si el pasajero no se presenta: no hay reembolso."
+              ],
+              "sources": [
+                "paquetes_y_destinos.md",
+                "politica_de_cancelacion.md",
+                "pagos_y_facturacion.md",
+                "seguro_de_viaje.md"
+              ],
+              "warnings": []
+            },
+            "result": {
+              "answer": "Cusco y Machu Picchu para 2 pasajero(s), 7 noches.\nTotal: 4390.0 USD (seña 1317.0 USD, saldo 3073.0 USD).\nDía 1: Llegada a Cusco\nDía 2: Valle Sagrado\nDía 3: Machu Picchu\nDía 4: Día libre\nDía 5: Día libre\nDía 6: Día libre\nDía 7: Día libre\nDía 8: Regreso",
+              "proposal": {
+                "agency_name": "Rumbo Sur Viajes",
+                "package_name": "Cusco y Machu Picchu",
+                "people": 2,
+                "nights": 7,
+                "cost": {
+                  "price_per_person": 1950.0,
+                  "people": 2,
+                  "nights": 7,
+                  "extra_per_night": 35.0,
+                  "high_season": false,
+                  "pays_in_cash": false,
+                  "high_season_surcharge": 0.0,
+                  "subtotal": 4390.0,
+                  "discount": 0.0,
+                  "total": 4390.0,
+                  "deposit_rate": 0.3,
+                  "deposit": 1317.0,
+                  "balance": 3073.0,
+                  "currency": "USD"
+                },
+                "includes": [
+                  "Hotel tres estrellas con desayuno",
+                  "Tren a Aguas Calientes",
+                  "Vuelos de ida y vuelta",
+                  "Alojamiento",
+                  "Traslados entre el aeropuerto y el hotel",
+                  "Seguro de viaje Básico en los destinos internacionales"
+                ],
+                "itinerary": [
+                  {
+                    "day": 1,
+                    "title": "Llegada a Cusco",
+                    "activities": [
+                      "Traslado del aeropuerto al hotel",
+                      "Día libre para aclimatación"
+                    ]
+                  },
+                  {
+                    "day": 2,
+                    "title": "Valle Sagrado",
+                    "activities": [
+                      "Excursión al Valle Sagrado"
+                    ]
+                  },
+                  {
+                    "day": 3,
+                    "title": "Machu Picchu",
+                    "activities": [
+                      "Tren a Aguas Calientes",
+                      "Entrada a Machu Picchu con guía"
+                    ]
+                  },
+                  {
+                    "day": 4,
+                    "title": "Día libre",
+                    "activities": []
+                  },
+                  {
+                    "day": 5,
+                    "title": "Día libre",
+                    "activities": []
+                  },
+                  {
+                    "day": 6,
+                    "title": "Día libre",
+                    "activities": []
+                  },
+                  {
+                    "day": 7,
+                    "title": "Día libre",
+                    "activities": []
+                  },
+                  {
+                    "day": 8,
+                    "title": "Regreso",
+                    "activities": [
+                      "Traslado del hotel al aeropuerto"
+                    ]
+                  }
+                ],
+                "conditions": [
+                  "Las entradas a Machu Picchu tienen cupo diario, así que la reserva debe confirmarse al menos 45 días antes de la salida.",
+                  "Por la altura de Cusco, se recomienda no planificar actividades exigentes el primer día.",
+                  "Pagos: Para confirmar una reserva se pide una seña del 30% del valor del paquete. El saldo debe pagarse como máximo 20 días antes de la salida. Se aceptan tarjetas de crédito con hasta 3 cuotas sin interés en los internacionales.",
+                  "Cancelación: Más de 30 días antes de la salida: se reintegra el 100% del valor del paquete, menos un cargo administrativo fijo de 50 dólares por persona. Entre 30 y 15 días antes: se reintegra el 70% del valor del paquete. Entre 14 y 7 días antes: se reintegra el 40% del valor del paquete. Menos de 7 días antes, o si el pasajero no se presenta: no hay reembolso."
+                ],
+                "sources": [
+                  "paquetes_y_destinos.md",
+                  "politica_de_cancelacion.md",
+                  "pagos_y_facturacion.md",
+                  "seguro_de_viaje.md"
+                ],
+                "warnings": []
+              },
+              "booking_status": "approved",
+              "sources": [
+                "paquetes_y_destinos.md",
+                "politica_de_cancelacion.md",
+                "pagos_y_facturacion.md",
+                "seguro_de_viaje.md"
+              ],
+              "supervisor_steps": 4
+            },
+            "error": null,
+            "usage": {
+              "llm_calls": 12,
+              "input_tokens": 19343,
+              "output_tokens": 1809,
+              "cost_usd": 0.002658
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Temporada alta, pago contado y propuesta rechazada",
+      "agency": "andes-travel",
+      "message": "Cotizá Aconcagua Trekking para 3 personas, salida el 12 de enero. Pagan el total por transferencia.",
+      "approval": {
+        "approved": false,
+        "note": "El cliente prefiere esperar a marzo"
+      },
+      "conversation_id": "12e544ca-1196-4780-b793-993b24d74a12",
+      "turns": [
+        {
+          "message": "Cotizá Aconcagua Trekking para 3 personas, salida el 12 de enero. Pagan el total por transferencia.",
+          "seconds": 271.3,
+          "proposal_for_approval": {
+            "agency_name": "Andes Travel",
+            "package_name": "Aconcagua Trekking",
+            "people": 3,
+            "nights": 5,
+            "cost": {
+              "price_per_person": 1250.0,
+              "people": 3,
+              "nights": 5,
+              "extra_per_night": 0.0,
+              "high_season": true,
+              "pays_in_cash": true,
+              "high_season_surcharge": 0.2,
+              "subtotal": 4500.0,
+              "discount": 360.0,
+              "total": 4140.0,
+              "deposit_rate": 0.4,
+              "deposit": 1656.0,
+              "balance": 2484.0,
+              "currency": "USD"
+            },
+            "includes": [
+              "Refugio en Los Penitentes con pensión completa",
+              "Alojamiento",
+              "Traslados terrestres en vehículo propio de la agencia",
+              "Traslado desde el aeropuerto de Mendoza"
+            ],
+            "itinerary": [
+              {
+                "day": 1,
+                "title": "Llegada y descanso",
+                "activities": [
+                  "Traslado desde el aeropuerto de Mendoza",
+                  "Alojamiento en refugio en Los Penitentes con pensión completa"
+                ]
+              },
+              {
+                "day": 2,
+                "title": "Laguna de los Horcones",
+                "activities": [
+                  "Traslados terrestres en vehículo propio de la agencia",
+                  "Trekking a Laguna de los Horcones",
+                  "Visita al Puente del Inca"
+                ]
+              },
+              {
+                "day": 3,
+                "title": "Trekking a Confluencia",
+                "activities": [
+                  "Traslados terrestres en vehículo propio de la agencia",
+                  "Trekking a Confluencia con guía de montaña"
+                ]
+              },
+              {
+                "day": 4,
+                "title": "Día libre",
+                "activities": []
+              },
+              {
+                "day": 5,
+                "title": "Día libre",
+                "activities": []
+              },
+              {
+                "day": 6,
+                "title": "Regreso",
+                "activities": [
+                  "Traslados terrestres en vehículo propio de la agencia"
+                ]
+              }
+            ],
+            "conditions": [
+              "Por la aclimatación a la altura, el primer día no se hace ningún trekking: solo traslado y descanso.",
+              "El trekking a Confluencia nunca se programa antes del tercer día.",
+              "El permiso de ingreso al Parque Provincial Aconcagua se tramita con 15 días de anticipación.",
+              "Pagos: Para confirmar una reserva se pide una seña del 40% del valor del paquete. El saldo se paga como máximo 15 días antes de la salida. Pagando el total en efectivo o por transferencia, el cliente recibe un descuento del 8%.",
+              "Cancelación: Más de 21 días antes de la salida: se devuelve el 90% del valor del paquete. Entre 21 y 8 días antes: se devuelve el 50% del valor del paquete. Menos de 8 días antes, o si el pasajero no se presenta: no hay reembolso. La seña del Aconcagua Trekking no se devuelve en ningún caso una vez emitido el permiso de ingreso al parque."
+            ],
+            "sources": [
+              "paquetes_y_destinos.md",
+              "pagos_y_facturacion.md",
+              "politica_de_cancelacion.md"
+            ],
+            "warnings": []
+          },
+          "job": {
+            "job_id": "1ab13f44-d096-44fe-b591-c4053ea1d2ab",
+            "agency_id": "andes-travel",
+            "conversation_id": "12e544ca-1196-4780-b793-993b24d74a12",
+            "status": "DONE",
+            "message": "Cotizá Aconcagua Trekking para 3 personas, salida el 12 de enero. Pagan el total por transferencia.",
+            "created_at": "2026-11-26T15:35:08.774441+00:00",
+            "updated_at": "2026-11-26T15:39:37.395780+00:00",
+            "approval_request": {
+              "agency_name": "Andes Travel",
+              "package_name": "Aconcagua Trekking",
+              "people": 3,
+              "nights": 5,
+              "cost": {
+                "price_per_person": 1250.0,
+                "people": 3,
+                "nights": 5,
+                "extra_per_night": 0.0,
+                "high_season": true,
+                "pays_in_cash": true,
+                "high_season_surcharge": 0.2,
+                "subtotal": 4500.0,
+                "discount": 360.0,
+                "total": 4140.0,
+                "deposit_rate": 0.4,
+                "deposit": 1656.0,
+                "balance": 2484.0,
+                "currency": "USD"
+              },
+              "includes": [
+                "Refugio en Los Penitentes con pensión completa",
+                "Alojamiento",
+                "Traslados terrestres en vehículo propio de la agencia",
+                "Traslado desde el aeropuerto de Mendoza"
+              ],
+              "itinerary": [
+                {
+                  "day": 1,
+                  "title": "Llegada y descanso",
+                  "activities": [
+                    "Traslado desde el aeropuerto de Mendoza",
+                    "Alojamiento en refugio en Los Penitentes con pensión completa"
+                  ]
+                },
+                {
+                  "day": 2,
+                  "title": "Laguna de los Horcones",
+                  "activities": [
+                    "Traslados terrestres en vehículo propio de la agencia",
+                    "Trekking a Laguna de los Horcones",
+                    "Visita al Puente del Inca"
+                  ]
+                },
+                {
+                  "day": 3,
+                  "title": "Trekking a Confluencia",
+                  "activities": [
+                    "Traslados terrestres en vehículo propio de la agencia",
+                    "Trekking a Confluencia con guía de montaña"
+                  ]
+                },
+                {
+                  "day": 4,
+                  "title": "Día libre",
+                  "activities": []
+                },
+                {
+                  "day": 5,
+                  "title": "Día libre",
+                  "activities": []
+                },
+                {
+                  "day": 6,
+                  "title": "Regreso",
+                  "activities": [
+                    "Traslados terrestres en vehículo propio de la agencia"
+                  ]
+                }
+              ],
+              "conditions": [
+                "Por la aclimatación a la altura, el primer día no se hace ningún trekking: solo traslado y descanso.",
+                "El trekking a Confluencia nunca se programa antes del tercer día.",
+                "El permiso de ingreso al Parque Provincial Aconcagua se tramita con 15 días de anticipación.",
+                "Pagos: Para confirmar una reserva se pide una seña del 40% del valor del paquete. El saldo se paga como máximo 15 días antes de la salida. Pagando el total en efectivo o por transferencia, el cliente recibe un descuento del 8%.",
+                "Cancelación: Más de 21 días antes de la salida: se devuelve el 90% del valor del paquete. Entre 21 y 8 días antes: se devuelve el 50% del valor del paquete. Menos de 8 días antes, o si el pasajero no se presenta: no hay reembolso. La seña del Aconcagua Trekking no se devuelve en ningún caso una vez emitido el permiso de ingreso al parque."
+              ],
+              "sources": [
+                "paquetes_y_destinos.md",
+                "pagos_y_facturacion.md",
+                "politica_de_cancelacion.md"
+              ],
+              "warnings": []
+            },
+            "result": {
+              "answer": "Aconcagua Trekking para 3 pasajero(s), 5 noches.\nTotal: 4140.0 USD (seña 1656.0 USD, saldo 2484.0 USD).\nIncluye un descuento de 360.0 USD por pago contado.\nDía 1: Llegada y descanso\nDía 2: Laguna de los Horcones\nDía 3: Trekking a Confluencia\nDía 4: Día libre\nDía 5: Día libre\nDía 6: Regreso",
+              "proposal": {
+                "agency_name": "Andes Travel",
+                "package_name": "Aconcagua Trekking",
+                "people": 3,
+                "nights": 5,
+                "cost": {
+                  "price_per_person": 1250.0,
+                  "people": 3,
+                  "nights": 5,
+                  "extra_per_night": 0.0,
+                  "high_season": true,
+                  "pays_in_cash": true,
+                  "high_season_surcharge": 0.2,
+                  "subtotal": 4500.0,
+                  "discount": 360.0,
+                  "total": 4140.0,
+                  "deposit_rate": 0.4,
+                  "deposit": 1656.0,
+                  "balance": 2484.0,
+                  "currency": "USD"
+                },
+                "includes": [
+                  "Refugio en Los Penitentes con pensión completa",
+                  "Alojamiento",
+                  "Traslados terrestres en vehículo propio de la agencia",
+                  "Traslado desde el aeropuerto de Mendoza"
+                ],
+                "itinerary": [
+                  {
+                    "day": 1,
+                    "title": "Llegada y descanso",
+                    "activities": [
+                      "Traslado desde el aeropuerto de Mendoza",
+                      "Alojamiento en refugio en Los Penitentes con pensión completa"
+                    ]
+                  },
+                  {
+                    "day": 2,
+                    "title": "Laguna de los Horcones",
+                    "activities": [
+                      "Traslados terrestres en vehículo propio de la agencia",
+                      "Trekking a Laguna de los Horcones",
+                      "Visita al Puente del Inca"
+                    ]
+                  },
+                  {
+                    "day": 3,
+                    "title": "Trekking a Confluencia",
+                    "activities": [
+                      "Traslados terrestres en vehículo propio de la agencia",
+                      "Trekking a Confluencia con guía de montaña"
+                    ]
+                  },
+                  {
+                    "day": 4,
+                    "title": "Día libre",
+                    "activities": []
+                  },
+                  {
+                    "day": 5,
+                    "title": "Día libre",
+                    "activities": []
+                  },
+                  {
+                    "day": 6,
+                    "title": "Regreso",
+                    "activities": [
+                      "Traslados terrestres en vehículo propio de la agencia"
+                    ]
+                  }
+                ],
+                "conditions": [
+                  "Por la aclimatación a la altura, el primer día no se hace ningún trekking: solo traslado y descanso.",
+                  "El trekking a Confluencia nunca se programa antes del tercer día.",
+                  "El permiso de ingreso al Parque Provincial Aconcagua se tramita con 15 días de anticipación.",
+                  "Pagos: Para confirmar una reserva se pide una seña del 40% del valor del paquete. El saldo se paga como máximo 15 días antes de la salida. Pagando el total en efectivo o por transferencia, el cliente recibe un descuento del 8%.",
+                  "Cancelación: Más de 21 días antes de la salida: se devuelve el 90% del valor del paquete. Entre 21 y 8 días antes: se devuelve el 50% del valor del paquete. Menos de 8 días antes, o si el pasajero no se presenta: no hay reembolso. La seña del Aconcagua Trekking no se devuelve en ningún caso una vez emitido el permiso de ingreso al parque."
+                ],
+                "sources": [
+                  "paquetes_y_destinos.md",
+                  "pagos_y_facturacion.md",
+                  "politica_de_cancelacion.md"
+                ],
+                "warnings": []
+              },
+              "booking_status": "rejected",
+              "sources": [
+                "paquetes_y_destinos.md",
+                "pagos_y_facturacion.md",
+                "politica_de_cancelacion.md"
+              ],
+              "supervisor_steps": 4
+            },
+            "error": null,
+            "usage": {
+              "llm_calls": 12,
+              "input_tokens": 16372,
+              "output_tokens": 1976,
+              "cost_usd": 0.002428
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Pregunta de política (solo RAG)",
+      "agency": "rumbo-sur",
+      "message": "Un cliente cancela un paquete de 2000 dólares 20 días antes de la salida. ¿Cuánto se le devuelve?",
+      "conversation_id": "afd95d0d-4fd5-4ccc-892e-cd3b87a132cd",
+      "turns": [
+        {
+          "message": "Un cliente cancela un paquete de 2000 dólares 20 días antes de la salida. ¿Cuánto se le devuelve?",
+          "seconds": 85.3,
+          "proposal_for_approval": null,
+          "job": {
+            "job_id": "e4842764-7788-47b5-8915-815db0050c3e",
+            "agency_id": "rumbo-sur",
+            "conversation_id": "afd95d0d-4fd5-4ccc-892e-cd3b87a132cd",
+            "status": "DONE",
+            "message": "Un cliente cancela un paquete de 2000 dólares 20 días antes de la salida. ¿Cuánto se le devuelve?",
+            "created_at": "2026-11-26T15:35:08.920511+00:00",
+            "updated_at": "2026-11-26T15:36:33.811450+00:00",
+            "approval_request": null,
+            "result": {
+              "answer": "Según la política de cancelación de la agencia para paquetes turísticos, las cancelaciones realizadas entre 30 y 15 días antes de la salida tienen un reintegro del 70% del valor del paquete. Para un paquete de 2.000 dólares cancelado 20 días antes, el reembolso es de 1.400 dólares.",
+              "proposal": null,
+              "booking_status": null,
+              "sources": [
+                "politica_de_cancelacion.md"
+              ],
+              "supervisor_steps": 2
+            },
+            "error": null,
+            "usage": {
+              "llm_calls": 5,
+              "input_tokens": 4693,
+              "output_tokens": 734,
+              "cost_usd": 0.000763
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Destino fuera del catálogo de la agencia",
+      "agency": "andes-travel",
+      "message": "Cotizá Cusco y Machu Picchu para 2 personas en mayo.",
+      "conversation_id": "744c1396-d54c-4c90-88e2-f164b9078096",
+      "turns": [
+        {
+          "message": "Cotizá Cusco y Machu Picchu para 2 personas en mayo.",
+          "seconds": 176.6,
+          "proposal_for_approval": null,
+          "job": {
+            "job_id": "3ae78623-c896-4319-88c5-70449007ba24",
+            "agency_id": "andes-travel",
+            "conversation_id": "744c1396-d54c-4c90-88e2-f164b9078096",
+            "status": "DONE",
+            "message": "Cotizá Cusco y Machu Picchu para 2 personas en mayo.",
+            "created_at": "2026-11-26T15:35:08.964390+00:00",
+            "updated_at": "2026-11-26T15:38:03.365413+00:00",
+            "approval_request": null,
+            "result": {
+              "answer": "El destino Cusco y Machu Picchu no se encuentra disponible en la documentación de la agencia. Por lo tanto, no es posible cotizar el paquete solicitado para el mes de mayo.",
+              "proposal": null,
+              "booking_status": null,
+              "sources": [],
+              "supervisor_steps": 2
+            },
+            "error": null,
+            "usage": {
+              "llm_calls": 8,
+              "input_tokens": 12561,
+              "output_tokens": 387,
+              "cost_usd": 0.001411
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "follow_up": {
+    "id": 5,
+    "name": "Conversación de dos turnos con reinicio del servidor en el medio",
+    "agency": "rumbo-sur",
+    "first": "Cotizá Bariloche Clásico para 2 personas, salida el 18 de abril.",
+    "first_approval": {
+      "approved": false,
+      "note": "El cliente va a confirmar cuántos viajan"
+    },
+    "second": "Ahora son 4 pasajeros y pagan el total en efectivo.",
+    "approval": {
+      "approved": true,
+      "note": null
+    },
+    "conversation_id": "ce216650-1c30-442e-b3b0-048497c07ac4",
+    "turns": [
+      {
+        "message": "Cotizá Bariloche Clásico para 2 personas, salida el 18 de abril.",
+        "seconds": 85.5,
+        "proposal_for_approval": {
+          "agency_name": "Rumbo Sur Viajes",
+          "package_name": "Bariloche Clásico",
+          "people": 2,
+          "nights": 6,
+          "cost": {
+            "price_per_person": 890.0,
+            "people": 2,
+            "nights": 6,
+            "extra_per_night": 0.0,
+            "high_season": false,
+            "pays_in_cash": false,
+            "high_season_surcharge": 0.0,
+            "subtotal": 1780.0,
+            "discount": 0.0,
+            "total": 1780.0,
+            "deposit_rate": 0.3,
+            "deposit": 534.0,
+            "balance": 1246.0,
+            "currency": "USD"
+          },
+          "includes": [
+            "Hotel tres estrellas con desayuno",
+            "excursión al Cerro Catedral",
+            "circuito chico en bus"
+          ],
+          "itinerary": [
+            {
+              "day": 1,
+              "title": "Llegada a Bariloche",
+              "activities": [
+                "Hotel tres estrellas con desayuno"
+              ]
+            },
+            {
+              "day": 2,
+              "title": "Cerro Catedral",
+              "activities": [
+                "excursión al Cerro Catedral"
+              ]
+            },
+            {
+              "day": 3,
+              "title": "Circuito Chico",
+              "activities": [
+                "circuito chico en bus"
+              ]
+            },
+            {
+              "day": 4,
+              "title": "Día libre",
+              "activities": []
+            },
+            {
+              "day": 5,
+              "title": "Día libre",
+              "activities": []
+            },
+            {
+              "day": 6,
+              "title": "Día libre",
+              "activities": []
+            },
+            {
+              "day": 7,
+              "title": "Regreso",
+              "activities": [
+                "Hotel tres estrellas con desayuno"
+              ]
+            }
+          ],
+          "conditions": [
+            "Salidas todos los sábados.",
+            "Para confirmar una reserva se pide una seña del 30% del valor del paquete.",
+            "El saldo debe pagarse como máximo 20 días antes de la salida.",
+            "Si el saldo no se paga a tiempo, la reserva se cancela y se aplica la política de cancelación vigente.",
+            "Pagos: Para confirmar una reserva se pide una seña del 30% del valor del paquete. El saldo debe pagarse como máximo 20 días antes de la salida. Se aceptan tarjetas de crédito, con hasta 6 cuotas sin interés en los paquetes nacionales y hasta 3 cuotas sin interés en los internacionales, transferencia bancaria y efectivo en las oficinas. Pagando el total en efectivo o por transferencia, el cliente recibe un descuento del 5%.",
+            "Cancelación: Más de 30 días antes de la salida: se reintegra el 100% del valor del paquete, menos un cargo administrativo fijo de 50 dólares por persona. Entre 30 y 15 días antes: se reintegra el 70% del valor del paquete. Entre 14 y 7 días antes: se reintegra el 40% del valor del paquete. Menos de 7 días antes, o si el pasajero no se presenta: no hay reembolso."
+          ],
+          "sources": [
+            "paquetes_y_destinos.md"
+          ],
+          "warnings": []
+        },
+        "job": {
+          "job_id": "249fdbce-26df-45bc-8b29-96476e669e02",
+          "agency_id": "rumbo-sur",
+          "conversation_id": "ce216650-1c30-442e-b3b0-048497c07ac4",
+          "status": "DONE",
+          "message": "Cotizá Bariloche Clásico para 2 personas, salida el 18 de abril.",
+          "created_at": "2026-11-26T15:39:40.816286+00:00",
+          "updated_at": "2026-11-26T15:41:03.756982+00:00",
+          "approval_request": {
+            "agency_name": "Rumbo Sur Viajes",
+            "package_name": "Bariloche Clásico",
+            "people": 2,
+            "nights": 6,
+            "cost": {
+              "price_per_person": 890.0,
+              "people": 2,
+              "nights": 6,
+              "extra_per_night": 0.0,
+              "high_season": false,
+              "pays_in_cash": false,
+              "high_season_surcharge": 0.0,
+              "subtotal": 1780.0,
+              "discount": 0.0,
+              "total": 1780.0,
+              "deposit_rate": 0.3,
+              "deposit": 534.0,
+              "balance": 1246.0,
+              "currency": "USD"
+            },
+            "includes": [
+              "Hotel tres estrellas con desayuno",
+              "excursión al Cerro Catedral",
+              "circuito chico en bus"
+            ],
+            "itinerary": [
+              {
+                "day": 1,
+                "title": "Llegada a Bariloche",
+                "activities": [
+                  "Hotel tres estrellas con desayuno"
+                ]
+              },
+              {
+                "day": 2,
+                "title": "Cerro Catedral",
+                "activities": [
+                  "excursión al Cerro Catedral"
+                ]
+              },
+              {
+                "day": 3,
+                "title": "Circuito Chico",
+                "activities": [
+                  "circuito chico en bus"
+                ]
+              },
+              {
+                "day": 4,
+                "title": "Día libre",
+                "activities": []
+              },
+              {
+                "day": 5,
+                "title": "Día libre",
+                "activities": []
+              },
+              {
+                "day": 6,
+                "title": "Día libre",
+                "activities": []
+              },
+              {
+                "day": 7,
+                "title": "Regreso",
+                "activities": [
+                  "Hotel tres estrellas con desayuno"
+                ]
+              }
+            ],
+            "conditions": [
+              "Salidas todos los sábados.",
+              "Para confirmar una reserva se pide una seña del 30% del valor del paquete.",
+              "El saldo debe pagarse como máximo 20 días antes de la salida.",
+              "Si el saldo no se paga a tiempo, la reserva se cancela y se aplica la política de cancelación vigente.",
+              "Pagos: Para confirmar una reserva se pide una seña del 30% del valor del paquete. El saldo debe pagarse como máximo 20 días antes de la salida. Se aceptan tarjetas de crédito, con hasta 6 cuotas sin interés en los paquetes nacionales y hasta 3 cuotas sin interés en los internacionales, transferencia bancaria y efectivo en las oficinas. Pagando el total en efectivo o por transferencia, el cliente recibe un descuento del 5%.",
+              "Cancelación: Más de 30 días antes de la salida: se reintegra el 100% del valor del paquete, menos un cargo administrativo fijo de 50 dólares por persona. Entre 30 y 15 días antes: se reintegra el 70% del valor del paquete. Entre 14 y 7 días antes: se reintegra el 40% del valor del paquete. Menos de 7 días antes, o si el pasajero no se presenta: no hay reembolso."
+            ],
+            "sources": [
+              "paquetes_y_destinos.md"
+            ],
+            "warnings": []
+          },
+          "result": {
+            "answer": "Bariloche Clásico para 2 pasajero(s), 6 noches.\nTotal: 1780.0 USD (seña 534.0 USD, saldo 1246.0 USD).\nDía 1: Llegada a Bariloche\nDía 2: Cerro Catedral\nDía 3: Circuito Chico\nDía 4: Día libre\nDía 5: Día libre\nDía 6: Día libre\nDía 7: Regreso",
+            "proposal": {
+              "agency_name": "Rumbo Sur Viajes",
+              "package_name": "Bariloche Clásico",
+              "people": 2,
+              "nights": 6,
+              "cost": {
+                "price_per_person": 890.0,
+                "people": 2,
+                "nights": 6,
+                "extra_per_night": 0.0,
+                "high_season": false,
+                "pays_in_cash": false,
+                "high_season_surcharge": 0.0,
+                "subtotal": 1780.0,
+                "discount": 0.0,
+                "total": 1780.0,
+                "deposit_rate": 0.3,
+                "deposit": 534.0,
+                "balance": 1246.0,
+                "currency": "USD"
+              },
+              "includes": [
+                "Hotel tres estrellas con desayuno",
+                "excursión al Cerro Catedral",
+                "circuito chico en bus"
+              ],
+              "itinerary": [
+                {
+                  "day": 1,
+                  "title": "Llegada a Bariloche",
+                  "activities": [
+                    "Hotel tres estrellas con desayuno"
+                  ]
+                },
+                {
+                  "day": 2,
+                  "title": "Cerro Catedral",
+                  "activities": [
+                    "excursión al Cerro Catedral"
+                  ]
+                },
+                {
+                  "day": 3,
+                  "title": "Circuito Chico",
+                  "activities": [
+                    "circuito chico en bus"
+                  ]
+                },
+                {
+                  "day": 4,
+                  "title": "Día libre",
+                  "activities": []
+                },
+                {
+                  "day": 5,
+                  "title": "Día libre",
+                  "activities": []
+                },
+                {
+                  "day": 6,
+                  "title": "Día libre",
+                  "activities": []
+                },
+                {
+                  "day": 7,
+                  "title": "Regreso",
+                  "activities": [
+                    "Hotel tres estrellas con desayuno"
+                  ]
+                }
+              ],
+              "conditions": [
+                "Salidas todos los sábados.",
+                "Para confirmar una reserva se pide una seña del 30% del valor del paquete.",
+                "El saldo debe pagarse como máximo 20 días antes de la salida.",
+                "Si el saldo no se paga a tiempo, la reserva se cancela y se aplica la política de cancelación vigente.",
+                "Pagos: Para confirmar una reserva se pide una seña del 30% del valor del paquete. El saldo debe pagarse como máximo 20 días antes de la salida. Se aceptan tarjetas de crédito, con hasta 6 cuotas sin interés en los paquetes nacionales y hasta 3 cuotas sin interés en los internacionales, transferencia bancaria y efectivo en las oficinas. Pagando el total en efectivo o por transferencia, el cliente recibe un descuento del 5%.",
+                "Cancelación: Más de 30 días antes de la salida: se reintegra el 100% del valor del paquete, menos un cargo administrativo fijo de 50 dólares por persona. Entre 30 y 15 días antes: se reintegra el 70% del valor del paquete. Entre 14 y 7 días antes: se reintegra el 40% del valor del paquete. Menos de 7 días antes, o si el pasajero no se presenta: no hay reembolso."
+              ],
+              "sources": [
+                "paquetes_y_destinos.md"
+              ],
+              "warnings": []
+            },
+            "booking_status": "rejected",
+            "sources": [
+              "paquetes_y_destinos.md"
+            ],
+            "supervisor_steps": 4
+          },
+          "error": null,
+          "usage": {
+            "llm_calls": 13,
+            "input_tokens": 24425,
+            "output_tokens": 1645,
+            "cost_usd": 0.0031
+          }
+        }
+      },
+      {
+        "message": "Ahora son 4 pasajeros y pagan el total en efectivo.",
+        "seconds": 41.7,
+        "proposal_for_approval": {
+          "agency_name": "Rumbo Sur Viajes",
+          "package_name": "Bariloche Clásico",
+          "people": 4,
+          "nights": 6,
+          "cost": {
+            "price_per_person": 890.0,
+            "people": 4,
+            "nights": 6,
+            "extra_per_night": 0.0,
+            "high_season": false,
+            "pays_in_cash": true,
+            "high_season_surcharge": 0.0,
+            "subtotal": 3560.0,
+            "discount": 178.0,
+            "total": 3382.0,
+            "deposit_rate": 0.3,
+            "deposit": 1014.6,
+            "balance": 2367.4,
+            "currency": "USD"
+          },
+          "includes": [
+            "Hotel tres estrellas con desayuno",
+            "excursión al Cerro Catedral",
+            "circuito chico en bus"
+          ],
+          "itinerary": [
+            {
+              "day": 1,
+              "title": "Llegada a Bariloche",
+              "activities": [
+                "Hotel tres estrellas con desayuno"
+              ]
+            },
+            {
+              "day": 2,
+              "title": "Cerro Catedral",
+              "activities": [
+                "excursión al Cerro Catedral"
+              ]
+            },
+            {
+              "day": 3,
+              "title": "Circuito Chico",
+              "activities": [
+                "circuito chico en bus"
+              ]
+            },
+            {
+              "day": 4,
+              "title": "Día libre",
+              "activities": []
+            },
+            {
+              "day": 5,
+              "title": "Día libre",
+              "activities": []
+            },
+            {
+              "day": 6,
+              "title": "Día libre",
+              "activities": []
+            },
+            {
+              "day": 7,
+              "title": "Regreso",
+              "activities": [
+                "Hotel tres estrellas con desayuno"
+              ]
+            }
+          ],
+          "conditions": [
+            "Salidas todos los sábados.",
+            "Para confirmar una reserva se pide una seña del 30% del valor del paquete.",
+            "El saldo debe pagarse como máximo 20 días antes de la salida.",
+            "Si el saldo no se paga a tiempo, la reserva se cancela y se aplica la política de cancelación vigente.",
+            "Pagos: Para confirmar una reserva se pide una seña del 30% del valor del paquete. El saldo debe pagarse como máximo 20 días antes de la salida. Se aceptan tarjetas de crédito, con hasta 6 cuotas sin interés en los paquetes nacionales y hasta 3 cuotas sin interés en los internacionales, transferencia bancaria y efectivo en las oficinas. Pagando el total en efectivo o por transferencia, el cliente recibe un descuento del 5%.",
+            "Cancelación: Más de 30 días antes de la salida: se reintegra el 100% del valor del paquete, menos un cargo administrativo fijo de 50 dólares por persona. Entre 30 y 15 días antes: se reintegra el 70% del valor del paquete. Entre 14 y 7 días antes: se reintegra el 40% del valor del paquete. Menos de 7 días antes, o si el pasajero no se presenta: no hay reembolso."
+          ],
+          "sources": [
+            "paquetes_y_destinos.md"
+          ],
+          "warnings": []
+        },
+        "job": {
+          "job_id": "6b051ae5-6919-478e-852e-653885d50bb8",
+          "agency_id": "rumbo-sur",
+          "conversation_id": "ce216650-1c30-442e-b3b0-048497c07ac4",
+          "status": "DONE",
+          "message": "Ahora son 4 pasajeros y pagan el total en efectivo.",
+          "created_at": "2026-11-26T15:41:40.573945+00:00",
+          "updated_at": "2026-11-26T15:42:19.362718+00:00",
+          "approval_request": {
+            "agency_name": "Rumbo Sur Viajes",
+            "package_name": "Bariloche Clásico",
+            "people": 4,
+            "nights": 6,
+            "cost": {
+              "price_per_person": 890.0,
+              "people": 4,
+              "nights": 6,
+              "extra_per_night": 0.0,
+              "high_season": false,
+              "pays_in_cash": true,
+              "high_season_surcharge": 0.0,
+              "subtotal": 3560.0,
+              "discount": 178.0,
+              "total": 3382.0,
+              "deposit_rate": 0.3,
+              "deposit": 1014.6,
+              "balance": 2367.4,
+              "currency": "USD"
+            },
+            "includes": [
+              "Hotel tres estrellas con desayuno",
+              "excursión al Cerro Catedral",
+              "circuito chico en bus"
+            ],
+            "itinerary": [
+              {
+                "day": 1,
+                "title": "Llegada a Bariloche",
+                "activities": [
+                  "Hotel tres estrellas con desayuno"
+                ]
+              },
+              {
+                "day": 2,
+                "title": "Cerro Catedral",
+                "activities": [
+                  "excursión al Cerro Catedral"
+                ]
+              },
+              {
+                "day": 3,
+                "title": "Circuito Chico",
+                "activities": [
+                  "circuito chico en bus"
+                ]
+              },
+              {
+                "day": 4,
+                "title": "Día libre",
+                "activities": []
+              },
+              {
+                "day": 5,
+                "title": "Día libre",
+                "activities": []
+              },
+              {
+                "day": 6,
+                "title": "Día libre",
+                "activities": []
+              },
+              {
+                "day": 7,
+                "title": "Regreso",
+                "activities": [
+                  "Hotel tres estrellas con desayuno"
+                ]
+              }
+            ],
+            "conditions": [
+              "Salidas todos los sábados.",
+              "Para confirmar una reserva se pide una seña del 30% del valor del paquete.",
+              "El saldo debe pagarse como máximo 20 días antes de la salida.",
+              "Si el saldo no se paga a tiempo, la reserva se cancela y se aplica la política de cancelación vigente.",
+              "Pagos: Para confirmar una reserva se pide una seña del 30% del valor del paquete. El saldo debe pagarse como máximo 20 días antes de la salida. Se aceptan tarjetas de crédito, con hasta 6 cuotas sin interés en los paquetes nacionales y hasta 3 cuotas sin interés en los internacionales, transferencia bancaria y efectivo en las oficinas. Pagando el total en efectivo o por transferencia, el cliente recibe un descuento del 5%.",
+              "Cancelación: Más de 30 días antes de la salida: se reintegra el 100% del valor del paquete, menos un cargo administrativo fijo de 50 dólares por persona. Entre 30 y 15 días antes: se reintegra el 70% del valor del paquete. Entre 14 y 7 días antes: se reintegra el 40% del valor del paquete. Menos de 7 días antes, o si el pasajero no se presenta: no hay reembolso."
+            ],
+            "sources": [
+              "paquetes_y_destinos.md"
+            ],
+            "warnings": []
+          },
+          "result": {
+            "answer": "Bariloche Clásico para 4 pasajero(s), 6 noches.\nTotal: 3382.0 USD (seña 1014.6 USD, saldo 2367.4 USD).\nIncluye un descuento de 178.0 USD por pago contado.\nDía 1: Llegada a Bariloche\nDía 2: Cerro Catedral\nDía 3: Circuito Chico\nDía 4: Día libre\nDía 5: Día libre\nDía 6: Día libre\nDía 7: Regreso",
+            "proposal": {
+              "agency_name": "Rumbo Sur Viajes",
+              "package_name": "Bariloche Clásico",
+              "people": 4,
+              "nights": 6,
+              "cost": {
+                "price_per_person": 890.0,
+                "people": 4,
+                "nights": 6,
+                "extra_per_night": 0.0,
+                "high_season": false,
+                "pays_in_cash": true,
+                "high_season_surcharge": 0.0,
+                "subtotal": 3560.0,
+                "discount": 178.0,
+                "total": 3382.0,
+                "deposit_rate": 0.3,
+                "deposit": 1014.6,
+                "balance": 2367.4,
+                "currency": "USD"
+              },
+              "includes": [
+                "Hotel tres estrellas con desayuno",
+                "excursión al Cerro Catedral",
+                "circuito chico en bus"
+              ],
+              "itinerary": [
+                {
+                  "day": 1,
+                  "title": "Llegada a Bariloche",
+                  "activities": [
+                    "Hotel tres estrellas con desayuno"
+                  ]
+                },
+                {
+                  "day": 2,
+                  "title": "Cerro Catedral",
+                  "activities": [
+                    "excursión al Cerro Catedral"
+                  ]
+                },
+                {
+                  "day": 3,
+                  "title": "Circuito Chico",
+                  "activities": [
+                    "circuito chico en bus"
+                  ]
+                },
+                {
+                  "day": 4,
+                  "title": "Día libre",
+                  "activities": []
+                },
+                {
+                  "day": 5,
+                  "title": "Día libre",
+                  "activities": []
+                },
+                {
+                  "day": 6,
+                  "title": "Día libre",
+                  "activities": []
+                },
+                {
+                  "day": 7,
+                  "title": "Regreso",
+                  "activities": [
+                    "Hotel tres estrellas con desayuno"
+                  ]
+                }
+              ],
+              "conditions": [
+                "Salidas todos los sábados.",
+                "Para confirmar una reserva se pide una seña del 30% del valor del paquete.",
+                "El saldo debe pagarse como máximo 20 días antes de la salida.",
+                "Si el saldo no se paga a tiempo, la reserva se cancela y se aplica la política de cancelación vigente.",
+                "Pagos: Para confirmar una reserva se pide una seña del 30% del valor del paquete. El saldo debe pagarse como máximo 20 días antes de la salida. Se aceptan tarjetas de crédito, con hasta 6 cuotas sin interés en los paquetes nacionales y hasta 3 cuotas sin interés en los internacionales, transferencia bancaria y efectivo en las oficinas. Pagando el total en efectivo o por transferencia, el cliente recibe un descuento del 5%.",
+                "Cancelación: Más de 30 días antes de la salida: se reintegra el 100% del valor del paquete, menos un cargo administrativo fijo de 50 dólares por persona. Entre 30 y 15 días antes: se reintegra el 70% del valor del paquete. Entre 14 y 7 días antes: se reintegra el 40% del valor del paquete. Menos de 7 días antes, o si el pasajero no se presenta: no hay reembolso."
+              ],
+              "sources": [
+                "paquetes_y_destinos.md"
+              ],
+              "warnings": []
+            },
+            "booking_status": "approved",
+            "sources": [
+              "paquetes_y_destinos.md"
+            ],
+            "supervisor_steps": 2
+          },
+          "error": null,
+          "usage": {
+            "llm_calls": 4,
+            "input_tokens": 5618,
+            "output_tokens": 306,
+            "cost_usd": 0.000684
+          }
+        }
+      }
+    ],
+    "history_after_restart": [
+      {
+        "role": "seller",
+        "name": null,
+        "text": "Cotizá Bariloche Clásico para 2 personas, salida el 18 de abril."
+      },
+      {
+        "role": "copilot",
+        "name": "copilot",
+        "text": "Bariloche Clásico para 2 pasajero(s), 6 noches.\nTotal: 1780.0 USD (seña 534.0 USD, saldo 1246.0 USD).\nDía 1: Llegada a Bariloche\nDía 2: Cerro Catedral\nDía 3: Circuito Chico\nDía 4: Día libre\nDía 5: Día libre\nDía 6: Día libre\nDía 7: Regreso"
+      },
+      {
+        "role": "copilot",
+        "name": "approval",
+        "text": "Propuesta rechazada por el vendedor: queda como borrador. Nota del vendedor: El cliente va a confirmar cuántos viajan"
+      },
+      {
+        "role": "seller",
+        "name": null,
+        "text": "Ahora son 4 pasajeros y pagan el total en efectivo."
+      },
+      {
+        "role": "copilot",
+        "name": "copilot",
+        "text": "Bariloche Clásico para 4 pasajero(s), 6 noches.\nTotal: 3382.0 USD (seña 1014.6 USD, saldo 2367.4 USD).\nIncluye un descuento de 178.0 USD por pago contado.\nDía 1: Llegada a Bariloche\nDía 2: Cerro Catedral\nDía 3: Circuito Chico\nDía 4: Día libre\nDía 5: Día libre\nDía 6: Día libre\nDía 7: Regreso"
+      },
+      {
+        "role": "copilot",
+        "name": "approval",
+        "text": "Propuesta enviada al cliente y reserva registrada a la espera de la seña de 1014.6 USD."
+      }
+    ]
+  }
+}

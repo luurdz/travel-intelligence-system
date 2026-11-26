@@ -1,0 +1,31 @@
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	start_turn(start_turn)
+	supervisor(supervisor)
+	researcher(researcher)
+	analyst(analyst)
+	planner(planner)
+	compose(compose)
+	approval(approval)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> start_turn;
+	analyst --> supervisor;
+	compose -.-> __end__;
+	compose -.-> approval;
+	planner --> supervisor;
+	researcher --> supervisor;
+	start_turn --> supervisor;
+	supervisor -.-> analyst;
+	supervisor -. &nbsp;FINISH&nbsp; .-> compose;
+	supervisor -.-> planner;
+	supervisor -.-> researcher;
+	approval --> __end__;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc
+

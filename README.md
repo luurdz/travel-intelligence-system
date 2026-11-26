@@ -1,0 +1,352 @@
+# Travel Intelligence System
+
+Copiloto de cotización para agencias de viajes. El vendedor escribe el pedido del cliente ("Cusco para 2 en mayo, con upgrade de hotel") y el sistema arma una propuesta con datos tomados solo de los documentos de esa agencia: precio calculado con sus reglas comerciales, itinerario día por día validado, condiciones de pago y cancelación con su fuente, y advertencias para revisar. El vendedor aprueba la propuesta antes de que se envíe al cliente y se registre la reserva con la seña.
+
+Un mismo despliegue atiende a varias agencias. Cada una tiene su API key, su catálogo aislado en Pinecone y sus propias reglas de seña, descuentos y temporada alta.
+
+**Stack:** Python 3.12+ · LangGraph (Supervisor + 3 especialistas, checkpointer en Redis) · RAG híbrido BM25 + Pinecone · FastAPI asíncrona · Redis (cola de jobs y estado) · Pydantic v2 · LangSmith.
+
+## Contenido
+
+- [Problema que resuelve](#problema-que-resuelve)
+- [Puesta en marcha](#puesta-en-marcha)
+- [Arquitectura](#arquitectura)
+- [Grafo de agentes](#grafo-de-agentes)
+- [Decisiones técnicas](#decisiones-técnicas)
+- [API](#api)
+- [Agencias](#agencias)
+- [Persistencia](#persistencia)
+- [Observabilidad y costos](#observabilidad-y-costos)
+- [Escenarios de prueba](#escenarios-de-prueba)
+- [Tests](#tests)
+- [Evidencia por criterio de la rúbrica](#evidencia-por-criterio-de-la-rúbrica)
+- [Configuración](#configuración)
+- [Estructura del proyecto](#estructura-del-proyecto)
+- [Limitaciones y próximos pasos](#limitaciones-y-próximos-pasos)
+
+## Problema que resuelve
+
+- **El tiempo del vendedor se va en investigar y armar.** En la encuesta de Travel Market Report de 2026 a 722 agentes, investigar es la tarea que más tiempo consume (38%), seguida de armar itinerarios a medida (21%) y comparar proveedores (20%). Cerca del 70% dice que comparar proveedores es lo más difícil de cotizar.
+- **Itinerarios imposibles.** Según una encuesta de Goway, el 89% de los agentes recibe clientes con planes hechos con IA, y la queja principal son los itinerarios que ignoran la geografía, los traslados y la logística.
+- **Precios que no se pueden inventar.** Los bots de WhatsApp que se venden a agencias en Latinoamérica (Trama, Siete.ai, hellou, Destia) tienen como argumento central que "nunca inventan un precio" y derivan al vendedor. El 83% de las agencias argentinas ya usa IA (OEATUR/FAEVYT 2026).
+
+Este sistema no atiende al cliente: trabaja para el vendedor, en el back-office.
+
+| Problema | Cómo lo resuelve |
+|---|---|
+| Buscar en muchos documentos | El investigador busca en el catálogo, las tarifas y las políticas de la agencia (RAG híbrido) |
+| Precios mal calculados | El precio sale siempre de una tool determinística; el recargo de temporada, el descuento y la seña vienen de la configuración de la agencia, no del modelo |
+| Itinerarios imposibles | El planificador solo usa lo que dice el paquete y respeta sus reglas; una validación automática revisa la cantidad de días y que estén todas las excursiones |
+| Condiciones mal informadas | La propuesta lista las reglas, pagos y cancelaciones con el archivo de donde salen |
+| Enviar o cobrar algo por error | La propuesta se envía y la reserva se registra solo después de que el vendedor la aprueba |
+| El cliente vuelve días después | Cada cliente tiene una conversación que sobrevive a reinicios del servidor |
+| Saber cuánto cuesta cada cotización | Cada job informa llamadas al LLM, tokens y costo en USD |
+
+Fuentes: [Travel Market Report — Modern Travel Advisor Outlook 2026](https://cdn.travelmarketreport.com/tmr/Outlooks/TMRModernAdvisorOutlook2026/index.html?page=14), [Goway survey](https://aerohaber.com/goway-survey-reveals-what-travel-advisors-really-deal-with/), [Innovación Digital 360](https://www.innovaciondigital360.com/software/erp/el-83-de-las-agencias-de-viajes-argentinas-ya-usa-ia-que-software-esta-transformando-el-turismo-en-2026/), [Travel Weekly — agentic AI](https://www.travelweekly.com/Travel-News/Travel-Agent-Issues/What-agentic-AI-can-do-for-you).
+
+## Puesta en marcha
+
+Requisitos: Python 3.12 o superior, una cuenta de Pinecone (plan gratuito), Redis 8 con los módulos Search y JSON (Redis Cloud gratuito sirve), una API key de Gemini (o de OpenAI/Anthropic) y, opcional, una de LangSmith.
+
+```bash
+cp .env.example .env      # completar GOOGLE_API_KEY, PINECONE_API_KEY, REDIS_URL y LANGSMITH_API_KEY
+./run.sh
+```
+
+`run.sh` es el único comando: crea el venv e instala el proyecto la primera vez, corre `scripts/bootstrap.py` y levanta el worker y la API. Ctrl+C corta los dos. En Windows se corre desde Git Bash.
+
+`scripts/bootstrap.py` es idempotente:
+
+1. Crea el índice serverless de Pinecone si no existe, con la dimensión del modelo de embeddings.
+2. Registra en Redis cada agencia de `data/agencies/`.
+3. Sube sus documentos a su namespace con ingesta incremental (solo los chunks nuevos o modificados, y borra los que ya no están).
+4. Emite una API key para cada agencia que no tenga una y la guarda en `.agency_keys.json`, que no se sube al repo. En Redis queda solo el hash.
+
+```
+INFO bootstrap: andes-travel: upserted=0 deleted=0 unchanged=10
+INFO bootstrap: rumbo-sur: upserted=0 deleted=0 unchanged=47
+Worker corriendo (PID 1234, log en logs/worker.log)
+API en http://localhost:8000  ·  documentación en http://localhost:8000/docs
+```
+
+La documentación interactiva (OpenAPI) queda en `http://localhost:8000/docs`.
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    seller([Vendedor / sistema de la agencia]) -->|X-API-Key| api[FastAPI<br/>api/app.py]
+    api -->|conversaciones, jobs,<br/>cola LPUSH| redis[(Redis<br/>estado + cola + checkpoints)]
+    worker[Worker asyncio<br/>jobs/worker.py] -->|BRPOP| redis
+    worker --> graph[Grafo LangGraph<br/>Supervisor + especialistas]
+    graph -->|checkpoint por turno| redis
+    graph -->|búsqueda híbrida| rag[RAG por agencia<br/>BM25 + Pinecone]
+    rag --> pinecone[(Pinecone<br/>un namespace por agencia)]
+    graph --> llm[LLM<br/>Gemini / OpenAI / Anthropic]
+    graph -. trazas .-> langsmith[LangSmith]
+    api -->|historial| redis
+```
+
+- **La API nunca llama al LLM.** `POST /v1/conversations/{id}/messages` guarda el job como `PENDING`, lo encola y responde `202` con el `job_id`. El vendedor consulta el estado con `GET /v1/jobs/{job_id}`.
+- **El worker** toma jobs de la cola con hasta `MAX_CONCURRENT_JOBS` en paralelo (semáforo de asyncio) y un solo rate limiter compartido para el LLM.
+- **El grafo** recibe por *runtime context* (no por el estado) la agencia y su RAG: el checkpoint guarda solo datos de la conversación, y el mismo grafo compilado sirve a todas las agencias.
+- **Todo es asíncrono**: FastAPI, `redis.asyncio`, el checkpointer `AsyncRedisSaver`, el cliente `AsyncPinecone`, `aembed_query` y `ainvoke` en todos los nodos y tools. No hay llamadas síncronas a servicios externos dentro de funciones `async`.
+
+## Grafo de agentes
+
+Generado con `build_quote_graph(...).get_graph().draw_mermaid()` ([docs/quote_graph.mmd](docs/quote_graph.mmd)):
+
+```mermaid
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	start_turn(start_turn)
+	supervisor(supervisor)
+	researcher(researcher)
+	analyst(analyst)
+	planner(planner)
+	compose(compose)
+	approval(approval)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> start_turn;
+	analyst --> supervisor;
+	compose -.-> __end__;
+	compose -.-> approval;
+	planner --> supervisor;
+	researcher --> supervisor;
+	start_turn --> supervisor;
+	supervisor -.-> analyst;
+	supervisor -. &nbsp;FINISH&nbsp; .-> compose;
+	supervisor -.-> planner;
+	supervisor -.-> researcher;
+	approval --> __end__;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc
+```
+
+| Nodo | Qué hace | Salida validada con Pydantic |
+|---|---|---|
+| `start_turn` | Arma el pedido del turno con el contexto de la conversación y limpia lo que hay que recalcular | — |
+| `supervisor` | Decide quién trabaja (salida estructurada), corre la validación automática y aplica reglas fijas: orden de los agentes, no cotizar un paquete que no existe, no cerrar con problemas abiertos ni sin itinerario, tope de pasos | `SupervisorDecision` |
+| `researcher` | Agente ReAct con la tool `search_documentation` (hasta 4 búsquedas); después una llamada estructurada convierte lo encontrado en una ficha | `ResearchNotes` |
+| `analyst` | Agente ReAct con la tool `calculate_quote` | `QuoteInput` → `CostEstimate` |
+| `planner` | Salida estructurada del itinerario, solo con los datos de la ficha | `Itinerary` (días consecutivos) |
+| `compose` | Arma la propuesta sin LLM: precio, itinerario, condiciones, fuentes y advertencias | `Proposal` |
+| `approval` | `interrupt()`: el grafo queda en pausa hasta que el vendedor decide | `ApprovalDecision` |
+
+**Por qué un Supervisor.** El pedido necesita pasos que dependen unos de otros (sin los datos del paquete no hay precio ni itinerario) y una revisión final contra una rúbrica. Un supervisor que coordina y no ejecuta concentra esa lógica en un solo lugar. Cada especialista recibe solo su instrucción y los datos que necesita, sin el historial de los demás.
+
+**Cómo se evita el bucle infinito.** El supervisor tiene un tope de `SUPERVISOR_MAX_STEPS` pasos. Si se alcanza, la propuesta sale igual, con los problemas pendientes como advertencias para el vendedor.
+
+**Validación automática** (`agents/quality.py`): el precio por persona y las noches del cálculo tienen que coincidir con la ficha, el itinerario tiene que tener noches + 1 días y tiene que aparecer cada excursión del paquete. Un problema vuelve al agente que lo tiene que corregir, con el detalle en el feedback.
+
+**Reintentos.** Los nodos que llaman al LLM tienen un `RetryPolicy` (3 intentos, backoff exponencial) solo para errores transitorios: timeouts, errores de red, 429 y 5xx. Un error de validación no se reintenta.
+
+## Decisiones técnicas
+
+| Decisión | Por qué |
+|---|---|
+| Copiloto para el vendedor, no bot para el cliente | La propuesta pasa por una persona antes de llegar al cliente: el error de un modelo no llega a un pasajero ni genera un cobro |
+| El precio lo calcula una tool, con reglas de la agencia | Un LLM no es confiable haciendo cuentas; las tasas (seña, descuento, temporada) son datos comerciales que cada agencia configura en `agency.json` |
+| Un namespace de Pinecone por agencia | Aislamiento de datos sin un índice por cliente; dar de alta una agencia no requiere infraestructura nueva |
+| El corpus de BM25 se lee de Pinecone (con TTL) | El worker no depende de archivos locales: los documentos de la agencia viven en un solo lugar |
+| Búsqueda híbrida BM25 + vectorial con RRF (pesos 0,3 / 0,7) | BM25 encuentra nombres propios y códigos exactos; la búsqueda vectorial, preguntas parafraseadas. Los pesos vienen de la evaluación de la unidad 4 |
+| La API encola y el worker ejecuta | Una cotización tarda entre 40 segundos y 4 minutos con el plan gratuito: ningún request HTTP queda esperando al LLM |
+| Una sola consulta activa por conversación (`409`) | Dos turnos en paralelo sobre el mismo hilo del checkpointer se pisarían |
+| La agencia y el RAG van en el *runtime context*, no en el estado | El checkpoint guarda solo datos serializables de la conversación, y el mismo grafo compilado sirve a todas las agencias |
+| El serializador del checkpointer tiene una lista blanca de clases | Solo se reconstruyen las clases Pydantic del estado (`agents/schemas.py`), nunca un tipo arbitrario guardado en Redis |
+| API keys con hash SHA-256 en Redis | Una filtración de Redis no expone credenciales; emitir una key nueva invalida la anterior |
+| `pydantic-settings` para toda la configuración | El sistema no arranca con una variable faltante o inválida, y ningún modelo, índice o URL queda escrito en el código |
+| `compose` no usa LLM | La propuesta se arma con datos ya validados: no puede introducir un precio o un lugar nuevo |
+
+## API
+
+Todas las rutas `/v1` necesitan el header `X-API-Key` con la key de la agencia. Una agencia no puede ver conversaciones ni jobs de otra (`404`).
+
+| Método | Ruta | Qué hace | Respuestas |
+|---|---|---|---|
+| GET | `/health` | Estado de Redis y del tracing (sin key) | 200 |
+| GET | `/v1/agency` | Agencia de la key y sus reglas comerciales | 200, 401 |
+| POST | `/v1/conversations` | Crea una conversación para un cliente (`client_reference` opcional) | 201, 401, 422 |
+| GET | `/v1/conversations/{id}` | Historial leído del checkpoint (`?include_agents=true` suma los mensajes internos) | 200, 404 |
+| POST | `/v1/conversations/{id}/messages` | Encola un pedido (`text`, de 3 a 2000 caracteres) | 202, 404, 409, 422 |
+| GET | `/v1/jobs/{job_id}` | Estado, propuesta para aprobar, resultado, error y uso | 200, 404 |
+| POST | `/v1/jobs/{job_id}/approval` | Decisión del vendedor (`approved`, `note`) | 202, 404, 409, 422 |
+
+Estados de un job: `PENDING` → `RUNNING` → `WAITING_APPROVAL` (si hay propuesta) → `PENDING` → `RUNNING` → `DONE`, o `FAILED` ante cualquier excepción (con el error en `error`).
+
+```bash
+KEY=$(python -c "import json; print(json.load(open('.agency_keys.json'))['rumbo-sur'])")
+CONV=$(curl -s -X POST localhost:8000/v1/conversations -H "X-API-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{"client_reference": "C-1042"}' | python -c "import sys, json; print(json.load(sys.stdin)['conversation_id'])")
+curl -s -X POST localhost:8000/v1/conversations/$CONV/messages -H "X-API-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{"text": "Cotizá Cusco y Machu Picchu para 2 personas con upgrade de hotel, salida el 10 de mayo"}'
+# {"job_id": "...", "conversation_id": "...", "status": "PENDING"}
+curl -s localhost:8000/v1/jobs/<job_id> -H "X-API-Key: $KEY"          # repetir hasta WAITING_APPROVAL
+curl -s -X POST localhost:8000/v1/jobs/<job_id>/approval -H "X-API-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{"approved": true, "note": "Enviar hoy"}'
+```
+
+Resultado de un job terminado (escenario 1, resumido):
+
+```json
+{
+  "status": "DONE",
+  "result": {
+    "answer": "Cusco y Machu Picchu para 2 pasajero(s), 7 noches.\nTotal: 4390.0 USD (seña 1317.0 USD, saldo 3073.0 USD).\nDía 1: Llegada a Cusco\n...",
+    "proposal": {
+      "agency_name": "Rumbo Sur Viajes",
+      "package_name": "Cusco y Machu Picchu",
+      "cost": {"price_per_person": 1950.0, "people": 2, "nights": 7, "extra_per_night": 35.0, "total": 4390.0, "deposit_rate": 0.3, "deposit": 1317.0, "balance": 3073.0},
+      "itinerary": [{"day": 1, "title": "Llegada a Cusco", "activities": ["..."]}],
+      "conditions": ["Las entradas a Machu Picchu tienen cupo diario, así que la reserva debe confirmarse al menos 45 días antes de la salida.", "Por la altura de Cusco, se recomienda no planificar actividades exigentes el primer día.", "Pagos: ...", "Cancelación: ..."],
+      "sources": ["paquetes_y_destinos.md", "politica_de_cancelacion.md"],
+      "warnings": []
+    },
+    "booking_status": "approved",
+    "supervisor_steps": 4
+  },
+  "usage": {"llm_calls": 12, "input_tokens": 19343, "output_tokens": 1809, "cost_usd": 0.002658}
+}
+```
+
+## Agencias
+
+Cada carpeta de `data/agencies/` es una agencia: un `agency.json` con sus reglas comerciales y sus documentos en Markdown con front matter (`category: paquetes`, `pagos`, `cancelaciones`, ...).
+
+| Agencia | Documentos | Chunks | Seña | Descuento contado | Recargo temporada alta |
+|---|---|---|---|---|---|
+| `rumbo-sur` (Rumbo Sur Viajes, Buenos Aires) | 8 | 47 | 30% | 5% | 25% |
+| `andes-travel` (Andes Travel, Mendoza) | 3 | 10 | 40% | 8% | 20% |
+
+Para sumar una agencia: crear `data/agencies/<id>/agency.json` y sus `.md`, y correr `python scripts/bootstrap.py`. Para emitir keys nuevas: `python scripts/bootstrap.py --rotate-keys`.
+
+## Persistencia
+
+| Clave en Redis | Contenido | Vencimiento |
+|---|---|---|
+| `tis:agency:{agency_id}` | Perfil de la agencia y hash de su API key | — |
+| `tis:apikey:{sha256}` | `agency_id` de esa key | — |
+| `tis:conversation:{id}` | Agencia, referencia del cliente y job activo | `JOB_TTL_SECONDS` |
+| `tis:job:{id}` | Estado, pedido, propuesta, resultado, error y uso | `JOB_TTL_SECONDS` |
+| `tis:queue` | Cola de mensajes `run` y `resume` (LPUSH / BRPOP) | — |
+| `checkpoint:*`, `checkpoint_write:*` | Checkpoints de LangGraph (`AsyncRedisSaver`), hilo `{agency_id}:{conversation_id}` | `JOB_TTL_SECONDS`, se renueva al leer |
+
+El checkpointer guarda el estado del grafo después de cada nodo. Por eso:
+
+- **La conversación sobrevive a un reinicio.** En el escenario 5 se apagaron la API y el worker entre dos turnos; el segundo turno ("Ahora son 4 pasajeros y pagan el total en efectivo") se cotizó sobre el paquete del primero, con el mismo itinerario, y el historial se leyó del checkpoint.
+- **La aprobación puede llegar horas después.** El job queda en `WAITING_APPROVAL` y el grafo se reanuda desde el `interrupt()` con `Command(resume=...)`, aunque el worker se haya reiniciado.
+- **Un hilo nunca mezcla agencias.** El `thread_id` incluye el `agency_id`.
+
+## Observabilidad y costos
+
+Con `LANGSMITH_TRACING=true`, cada ejecución del grafo es una traza en LangSmith con un span por nodo, por llamada al LLM, por tool y por retriever:
+
+- **Nombre:** `quote-{agency_id}-{job_id[:8]}`.
+- **Tags:** `agency:{id}`, `prompt:{PROMPT_VERSION}`, `action:run|resume`.
+- **Metadata:** `job_id`, `agency_id`, `conversation_id`, `prompt_version`, `llm_model`.
+
+Así se filtra por agencia, se compara una versión de prompts con otra y se encuentra la traza de un job a partir de su id.
+
+**Costo por job.** Un `UsageMetadataCallbackHandler` suma tokens de entrada y salida y cuenta las llamadas al LLM, y el resultado se guarda en `usage` con el costo calculado con `LLM_INPUT_PRICE_PER_MTOK` y `LLM_OUTPUT_PRICE_PER_MTOK`. Una reanudación suma al uso anterior. Con los precios configurados en `.env.example`, una cotización completa cuesta alrededor de USD 0,003.
+
+**Logs.** El worker registra cada decisión del supervisor (`Step 2 -> analyst: ... | feedback: ...`) y el fin de cada job en `logs/worker.log`.
+
+`python scripts/export_traces.py` exporta las trazas raíz del proyecto a [docs/evidence/langsmith_runs.json](docs/evidence/langsmith_runs.json) (latencia, tokens, tags y metadata de cada ejecución). Las capturas del panel están en [docs/screenshots/](docs/screenshots/).
+
+## Escenarios de prueba
+
+`python scripts/run_scenarios.py` corre los escenarios 1 a 4 en paralelo contra la API y el primer turno del 5. Después de reiniciar `./run.sh`, `python scripts/run_scenarios.py --follow-up` corre el segundo turno. La evidencia completa (jobs, propuestas, uso, historial) está en [docs/evidence/scenarios.json](docs/evidence/scenarios.json).
+
+| # | Agencia | Pedido | Resultado | Pasos del supervisor | Llamadas al LLM | Tiempo |
+|---|---|---|---|---|---|---|
+| 1 | Rumbo Sur | Cusco y Machu Picchu, 2 personas, upgrade de hotel, mayo | 4390 USD, seña 1317 (30%), 8 días con las 3 excursiones; el día 1 es solo llegada y aclimatación. Aprobada | 4 | 12 | 224 s |
+| 2 | Andes Travel | Aconcagua Trekking, 3 personas, enero (temporada alta), pago por transferencia | 1250 × 1,20 × 3 = 4500 − 8% = 4140 USD, seña 1656 (40%); Confluencia el día 4, como exige la regla. Rechazada: queda como borrador | 4 | 12 | 271 s |
+| 3 | Rumbo Sur | "Un cliente cancela un paquete de 2000 USD 20 días antes, ¿cuánto se le devuelve?" | "...tienen un reintegro del 70%... el reembolso es de 1.400 dólares." Sin propuesta ni aprobación | 2 | 5 | 85 s |
+| 4 | Andes Travel | Cusco y Machu Picchu (es de Rumbo Sur) | "El destino Cusco y Machu Picchu no se encuentra disponible en la documentación de la agencia." No cotiza | 2 | 8 | 177 s |
+| 5a | Rumbo Sur | Bariloche Clásico, 2 personas, abril | 1780 USD, seña 534. Rechazada ("el cliente va a confirmar cuántos viajan") | 4 | 13 | 86 s |
+| 5b | Rumbo Sur | *(reinicio de API y worker)* "Ahora son 4 pasajeros y pagan el total en efectivo" | 3560 − 5% = 3382 USD, seña 1014,60; mismo itinerario de 7 días. Aprobada | 2 | 4 | 42 s |
+
+Los tiempos incluyen el rate limiter de 10 pedidos por minuto compartido entre los 5 jobs simultáneos (plan gratuito de Gemini). El escenario 4 muestra el aislamiento entre agencias: el mismo pedido que en Rumbo Sur da una cotización, en Andes Travel no encuentra el paquete.
+
+## Tests
+
+```bash
+python -m pytest -m "not integration"   # 56 tests offline: sin LLM, sin Pinecone y sin Redis real
+python -m pytest                        # 57: suma la búsqueda real en Pinecone por agencia (necesita .env)
+```
+
+| Archivo | Qué prueba |
+|---|---|
+| `test_agencies.py` | Perfiles válidos, hash de API keys, rotación e invalidación de keys |
+| `test_rag.py` | Loader y splitter sobre los documentos reales, ingesta incremental, BM25 async, aislamiento del catálogo por agencia; *integration:* búsqueda híbrida real por namespace |
+| `test_agents.py` | Reglas de precio por agencia, validación de inputs de tools, itinerario consecutivo, validación automática, reglas del supervisor y el grafo completo con un modelo guionado: aprobación, rechazo, pregunta sin propuesta, tope de pasos y segundo turno |
+| `test_jobs.py` | Conversaciones por agencia, un job activo por conversación, una aprobación por job, serializador del checkpoint y el worker de punta a punta (`WAITING_APPROVAL` → `DONE`, `FAILED`) |
+| `test_api.py` | Autenticación, polling, `409` por conversación ocupada y por aprobación fuera de estado, aislamiento entre agencias, validación `422` e historial desde el checkpoint |
+
+Los tests del grafo usan `ScriptedChatModel` ([tests/fakes.py](tests/fakes.py)), un modelo que devuelve respuestas y tool calls en un orden fijo: prueban el flujo, las tools y las validaciones sin depender de un LLM.
+
+## Evidencia por criterio de la rúbrica
+
+| Criterio | Peso | Dónde está |
+|---|---|---|
+| Arquitectura y coherencia del sistema | 30% | Un paquete (`src/travel_intelligence/`) con LLM, RAG, agentes, jobs y API en un flujo: [Arquitectura](#arquitectura), [Grafo de agentes](#grafo-de-agentes), [Decisiones técnicas](#decisiones-técnicas). 5 escenarios de punta a punta |
+| Robustez técnica: asincronía y validación | 25% | `async`/`await` en API, worker, grafo, tools, RAG (`AsyncPinecone`, `aembed_query`) y Redis; Pydantic en settings, API (`api/schemas.py`), inputs de tools (`QuoteInput`, `SearchInput`), salidas de agentes (`ResearchNotes`, `Itinerary`, `SupervisorDecision`, `Proposal`) y jobs (`jobs/models.py`) |
+| Persistencia y observabilidad | 20% | `AsyncRedisSaver` con TTL y serializador restringido ([Persistencia](#persistencia)); conversación que sobrevive al reinicio (escenario 5); LangSmith con tags y metadata por agencia, uso y costo por job ([Observabilidad](#observabilidad-y-costos)) |
+| Documentación y despliegue | 15% | Este README con los diagramas; `./run.sh` como único comando; OpenAPI en `/docs` |
+| Entorno y estándares de código | 10% | `requires-python >= 3.12`, dependencias en `pyproject.toml` (y extra `dev`), `pydantic-settings` y `.env.example` sin valores fijos en el código, layout `src/` |
+
+## Configuración
+
+Todas las variables están en [.env.example](.env.example) y se validan al arrancar (`settings.py`).
+
+| Variable | Default | Uso |
+|---|---|---|
+| `LLM_PROVIDER` / `LLM_MODEL` | `gemini` / — | Proveedor (`gemini`, `openai`, `anthropic`) y modelo de los agentes |
+| `LLM_TEMPERATURE`, `LLM_MAX_TOKENS`, `LLM_TIMEOUT_SECONDS` | `0`, `2048`, `60` | Parámetros del modelo |
+| `LLM_REQUESTS_PER_MINUTE` | `10` | Rate limiter compartido por todos los jobs |
+| `LLM_INPUT_PRICE_PER_MTOK`, `LLM_OUTPUT_PRICE_PER_MTOK` | `0` | USD por millón de tokens, para el costo por job |
+| `EMBEDDING_PROVIDER` / `EMBEDDING_MODEL` | `gemini` / — | Embeddings (`gemini` u `openai`) |
+| `GOOGLE_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | — | Solo la del proveedor elegido es obligatoria |
+| `PINECONE_API_KEY`, `PINECONE_INDEX_NAME`, `PINECONE_CLOUD`, `PINECONE_REGION` | — / — / `aws` / `us-east-1` | Índice serverless |
+| `RAG_TOP_K`, `RAG_BM25_WEIGHT`, `RAG_CORPUS_TTL_SECONDS` | `5`, `0.3`, `600` | Búsqueda híbrida y refresco del corpus de BM25 |
+| `REDIS_URL` | — | Redis 8 con Search y JSON |
+| `JOB_TTL_SECONDS`, `MAX_CONCURRENT_JOBS`, `SUPERVISOR_MAX_STEPS` | `604800`, `5`, `8` | Vencimiento de jobs y checkpoints, jobs en paralelo, tope del supervisor |
+| `LANGSMITH_TRACING`, `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT` | `false`, —, `travel-intelligence-system` | Trazas |
+| `PROMPT_VERSION`, `LOG_LEVEL` | `v1`, `INFO` | Tag de versión de prompts en las trazas, nivel de log |
+
+## Estructura del proyecto
+
+```
+src/travel_intelligence/
+  settings.py           configuración validada (pydantic-settings)
+  llm.py                modelo de chat (con rate limiter) y embeddings por proveedor
+  redis_client.py       conexión async a Redis
+  logging_config.py     formato de logs
+  observability.py      LangSmith, config de cada ejecución, tokens y costo
+  agencies/             perfil de agencia y registro con API keys
+  rag/                  ingesta incremental, retrievers BM25 y Pinecone async, RAG por agencia
+  agents/               esquemas, tools, prompts, especialistas, supervisor, validación, propuesta y grafo
+  jobs/                 modelos, store en Redis, checkpointer y worker
+  api/                  FastAPI y esquemas de la API
+scripts/
+  bootstrap.py          índice, agencias, ingesta y API keys
+  run_scenarios.py      los 5 escenarios contra la API
+  export_traces.py      exporta las trazas de LangSmith
+data/agencies/          una carpeta por agencia: agency.json + documentos .md
+docs/                   diagrama del grafo, evidencia de escenarios y trazas, capturas
+tests/                  56 tests offline + 1 de integración
+run.sh                  levanta todo con un solo comando
+```
+
+## Limitaciones y próximos pasos
+
+- **Canales.** La propuesta queda en la API; enviarla por WhatsApp o email es una integración con el sistema que ya use la agencia. "Registrar la reserva" cambia el estado del job: no hay integración con un sistema de reservas ni con un medio de pago.
+- **Proveedores.** Los precios salen de los documentos de la agencia, no de tarifas en vivo de GDS o mayoristas.
+- **Validación de itinerarios.** La revisión automática compara palabras clave de las excursiones; una regla como "Confluencia nunca antes del día 3" la revisa el supervisor con la rúbrica, no una regla determinística.
+- **Escala.** Un worker con concurrencia configurable. Para más carga se corren varios workers contra la misma cola (`BRPOP` reparte los mensajes); el rate limiter es por proceso, así que con varios workers hay que repartir `LLM_REQUESTS_PER_MINUTE`.
+- **Corpus de BM25.** Se refresca cada `RAG_CORPUS_TTL_SECONDS`: un documento nuevo tarda hasta ese tiempo en aparecer en la búsqueda por palabras clave (en la vectorial aparece enseguida).
+
+## Origen
+
+El sistema integra y refactoriza las pre-entregas de las unidades 4 (RAG híbrido en Pinecone), 6 (orquestador multi-agente con Supervisor) y 7 (API asíncrona con jobs en Redis, observabilidad y aprobación humana) del repositorio [luurdz/llm-client](https://github.com/luurdz/llm-client).
