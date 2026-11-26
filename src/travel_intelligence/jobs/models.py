@@ -1,0 +1,71 @@
+from enum import StrEnum
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from travel_intelligence.agents.schemas import BookingStatus, Proposal
+
+
+class JobStatus(StrEnum):
+    PENDING = "PENDING"
+    RUNNING = "RUNNING"
+    WAITING_APPROVAL = "WAITING_APPROVAL"
+    DONE = "DONE"
+    FAILED = "FAILED"
+
+
+FINAL_STATUSES = (JobStatus.DONE, JobStatus.FAILED)
+
+
+class Usage(BaseModel):
+    """Tokens y costo estimado de un job, sumando todas las llamadas al LLM (también las de la reanudación)."""
+
+    llm_calls: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float = 0.0
+
+    def __add__(self, other: "Usage") -> "Usage":
+        return Usage(
+            llm_calls=self.llm_calls + other.llm_calls,
+            input_tokens=self.input_tokens + other.input_tokens,
+            output_tokens=self.output_tokens + other.output_tokens,
+            cost_usd=round(self.cost_usd + other.cost_usd, 6),
+        )
+
+
+class JobResult(BaseModel):
+    answer: str | None
+    proposal: Proposal | None = None
+    booking_status: BookingStatus | None = None
+    sources: list[str] = Field(default_factory=list)
+    supervisor_steps: int
+
+
+class Job(BaseModel):
+    job_id: str
+    agency_id: str
+    conversation_id: str
+    status: JobStatus
+    message: str
+    created_at: str
+    updated_at: str
+    approval_request: Proposal | None = None
+    result: JobResult | None = None
+    error: str | None = None
+    usage: Usage = Field(default_factory=Usage)
+
+
+class Conversation(BaseModel):
+    conversation_id: str
+    agency_id: str
+    client_reference: str | None = None
+    created_at: str
+    active_job_id: str | None = None
+
+
+class QueueMessage(BaseModel):
+    job_id: str
+    action: Literal["run", "resume"]
+    approved: bool | None = None
+    note: str | None = None
