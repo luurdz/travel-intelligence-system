@@ -284,6 +284,8 @@ python -m pytest                        # 57: suma la búsqueda real en Pinecone
 | `test_jobs.py` | Conversaciones por agencia, un job activo por conversación, una aprobación por job, serializador del checkpoint y el worker de punta a punta (`WAITING_APPROVAL` → `DONE`, `FAILED`) |
 | `test_api.py` | Autenticación, polling, `409` por conversación ocupada y por aprobación fuera de estado, aislamiento entre agencias, validación `422` e historial desde el checkpoint |
 
+Los 57 tests pasan en Python 3.12.16 y 3.14.7.
+
 Los tests del grafo usan `ScriptedChatModel` ([tests/fakes.py](tests/fakes.py)), un modelo que devuelve respuestas y tool calls en un orden fijo: prueban el flujo, las tools y las validaciones sin depender de un LLM.
 
 ## Evidencia por criterio de la rúbrica
