@@ -3,6 +3,8 @@ from langchain_core.messages import HumanMessage
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
+from langgraph.types import RetryPolicy
+from pydantic import ValidationError
 
 from travel_intelligence.agents.proposal import approval, compose, needs_approval
 from travel_intelligence.agents.schemas import NextAgent
@@ -23,11 +25,13 @@ def build_request(state: QuoteState) -> str:
 
 
 async def start_turn(state: QuoteState) -> dict:
-    """Empieza un turno: arma el pedido y limpia lo que hay que recalcular. Los datos del investigador se conservan."""
+    """Empieza un turno: arma el pedido y limpia lo que hay que recalcular.
+
+    Los datos del investigador y el itinerario se conservan: si el paquete cambia, el investigador los descarta.
+    """
     return {
         "request": build_request(state),
         "cost_estimate": None,
-        "itinerary": None,
         "issues": [],
         "step_count": 0,
         "supervisor_feedback": None,
@@ -41,13 +45,24 @@ def route(state: QuoteState) -> NextAgent:
     return state["next_agent"]
 
 
+def is_transient(error: Exception) -> bool:
+    """Errores que vale la pena reintentar: timeouts, red y límites o caídas del proveedor (429, 5xx)."""
+    if isinstance(error, (ValidationError, ValueError, TypeError, KeyError, AssertionError)):
+        return False
+    text = str(error)
+    return isinstance(error, (TimeoutError, ConnectionError, OSError)) or any(code in text for code in ("429", "500", "502", "503", "504"))
+
+
+LLM_RETRY = RetryPolicy(max_attempts=3, initial_interval=5.0, backoff_factor=2.0, retry_on=is_transient)
+
+
 def build_quote_graph(llm: BaseChatModel, max_steps: int, checkpointer: BaseCheckpointSaver | None = None) -> CompiledStateGraph:
     graph = StateGraph(QuoteState, context_schema=QuoteContext)
     graph.add_node("start_turn", start_turn)
-    graph.add_node("supervisor", make_supervisor_node(llm, max_steps))
-    graph.add_node("researcher", make_researcher_node(llm))
-    graph.add_node("analyst", make_analyst_node(llm))
-    graph.add_node("planner", make_planner_node(llm))
+    graph.add_node("supervisor", make_supervisor_node(llm, max_steps), retry_policy=LLM_RETRY)
+    graph.add_node("researcher", make_researcher_node(llm), retry_policy=LLM_RETRY)
+    graph.add_node("analyst", make_analyst_node(llm), retry_policy=LLM_RETRY)
+    graph.add_node("planner", make_planner_node(llm), retry_policy=LLM_RETRY)
     graph.add_node("compose", compose)
     graph.add_node("approval", approval)
 

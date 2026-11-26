@@ -60,6 +60,8 @@ def apply_guards(decision: SupervisorDecision, state: QuoteState, issues: list[Q
     if decision.next_agent == "FINISH" and issues:
         issue = issues[0]
         return SupervisorDecision(next_agent=issue.agent, feedback=issue.message, reason="La validación automática encontró un problema.")
+    if decision.next_agent == "FINISH" and state.get("cost_estimate") is not None and state.get("itinerary") is None:
+        return SupervisorDecision(next_agent="planner", reason="Una cotización no se cierra sin itinerario.")
     return decision
 
 

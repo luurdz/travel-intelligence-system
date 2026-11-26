@@ -46,7 +46,11 @@ def make_researcher_node(llm: BaseChatModel):
             SystemMessage(EXTRACTION_PROMPT),
             HumanMessage(f"{request}\n\nFragmentos encontrados:\n{fragments or 'ninguno'}\n\nResumen del investigador:\n{result['messages'][-1].text}"),
         ])
-        return {"research": notes, "messages": [AIMessage(notes.answer, name="researcher")]}
+        update = {"research": notes, "messages": [AIMessage(notes.answer, name="researcher")]}
+        previous = state.get("research")
+        if previous is None or previous.package_name != notes.package_name:
+            update |= {"itinerary": None, "cost_estimate": None}
+        return update
 
     return researcher
 

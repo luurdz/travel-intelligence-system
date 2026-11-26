@@ -106,6 +106,35 @@ def test_supervisor_cannot_finish_with_open_issues(rumbo_sur):
     assert "8 días" in decision.feedback
 
 
+def test_supervisor_cannot_close_a_quote_without_itinerary(rumbo_sur):
+    state = {
+        "research": ResearchNotes(**CUSCO_NOTES),
+        "cost_estimate": compute_quote(QuoteInput(price_per_person=1950, people=4, nights=7), rumbo_sur),
+    }
+    decision = apply_guards(SupervisorDecision(next_agent="FINISH", reason="ok"), state, validate_quote(state))
+    assert decision.next_agent == "planner"
+
+
+async def test_follow_up_turn_keeps_package_data_and_recalculates_the_price(rumbo_sur):
+    graph = build_quote_graph(ScriptedChatModel(responses=quote_script() + [
+        call("SupervisorDecision", next_agent="analyst", reason="Cambió la cantidad de pasajeros."),
+        call("calculate_quote", price_per_person=1950, people=3, nights=7, extra_per_night=35),
+        AIMessage("Total recalculado."),
+        call("SupervisorDecision", next_agent="FINISH", reason="Listo."),
+    ]), max_steps=8, checkpointer=InMemorySaver())
+    config = {"configurable": {"thread_id": "conv-5"}}
+    context = QuoteContext(agency=rumbo_sur, rag=FakeRAG([CUSCO_DOC]))
+    await graph.ainvoke({"messages": [HumanMessage("Cusco para 2 con upgrade")]}, config, context=context)
+    await graph.ainvoke(Command(resume={"approved": False}), config, context=context)
+
+    state = await graph.ainvoke({"messages": [HumanMessage("Ahora son 3")]}, config, context=context)
+
+    assert "Cusco para 2 con upgrade" in state["request"] and "Ahora son 3" in state["request"]
+    assert state["proposal"].cost.total == 6585
+    assert len(state["proposal"].itinerary) == 8
+    assert state["proposal"].warnings == []
+
+
 def test_supervisor_does_not_quote_a_package_that_is_not_in_the_docs():
     state = {"research": ResearchNotes(found_package=False, answer="No hay paquete a Japón.")}
     decision = apply_guards(SupervisorDecision(next_agent="analyst", reason="x"), state, [])
