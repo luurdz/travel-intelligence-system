@@ -9,3 +9,4 @@ dist/
 logs/
 .agency_keys.json
 scratch/
+logs_run.txt
