@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import time
 import uuid
 from typing import Any
 
@@ -50,6 +51,7 @@ class Worker:
             logger.warning("Job %s not found, message discarded", message.job_id)
             return
         usage_handler = CountingUsageHandler()
+        started = time.monotonic()
         try:
             job = await self.store.update_job(job, JobStatus.RUNNING)
             agency = await get_agency(self.store.redis, job.agency_id)
@@ -66,7 +68,7 @@ class Worker:
 
             state = await self.graph.ainvoke(graph_input, config, context=context)
 
-            usage = job.usage + usage_from_handler(usage_handler, self.settings, usage_handler.llm_calls)
+            usage = job.usage + usage_from_handler(usage_handler, self.settings, usage_handler.llm_calls, time.monotonic() - started)
             if "__interrupt__" in state:
                 await self.store.update_job(job, JobStatus.WAITING_APPROVAL, approval_request=state["proposal"], usage=usage)
                 logger.info("Job %s waiting for approval", job.job_id)
@@ -75,7 +77,7 @@ class Worker:
                 logger.info("Job %s done in %d LLM calls", job.job_id, usage.llm_calls)
         except Exception as e:
             logger.exception("Job %s failed", job.job_id)
-            usage = job.usage + usage_from_handler(usage_handler, self.settings, usage_handler.llm_calls)
+            usage = job.usage + usage_from_handler(usage_handler, self.settings, usage_handler.llm_calls, time.monotonic() - started)
             await self.store.update_job(job, JobStatus.FAILED, error=f"{type(e).__name__}: {e}", usage=usage)
 
     async def run(self) -> None:

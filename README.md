@@ -168,7 +168,7 @@ graph TD;
 - Una conversación por cliente, con una referencia opcional, por ejemplo el número de cliente.
 - Mientras el copiloto trabaja, la pantalla muestra el estado del pedido y el último paso del supervisor.
 - La propuesta se muestra con el desglose del precio, el itinerario, lo que incluye, las condiciones, las fuentes y las advertencias, y los botones **Aprobar y enviar** y **Dejar como borrador**, con una nota opcional.
-- Cada respuesta muestra el tiempo, las llamadas al LLM, los tokens, el costo y el link a su traza en LangSmith.
+- Cada respuesta muestra cuánto tardó el copiloto (y, aparte, cuánto esperó la aprobación), las llamadas al LLM, los tokens, el costo estimado en el plan pago y el link a su traza en LangSmith.
 - "Ver agentes" muestra los mensajes internos de la conversación (decisiones del supervisor, respuestas del investigador, el analista y el planificador).
 
 **API keys.** En un servidor compartido, cada agencia ingresa su key en la pantalla. Para una demo en la propia máquina, `DEMO_LOCAL_KEYS=true` hace que la pantalla lea las keys de `.agency_keys.json`, solo para pedidos que llegan desde `localhost`. El valor por defecto es `false`.
@@ -223,7 +223,7 @@ Resultado de un job terminado (escenario 1, resumido):
     "booking_status": "approved",
     "supervisor_steps": 4
   },
-  "usage": {"llm_calls": 12, "input_tokens": 19343, "output_tokens": 1809, "cost_usd": 0.002658}
+  "usage": {"llm_calls": 12, "input_tokens": 19343, "output_tokens": 1809, "cost_usd": 0.010325}
 }
 ```
 
@@ -267,7 +267,11 @@ Con `LANGSMITH_TRACING=true`, cada ejecución del grafo es una traza en LangSmit
 
 Así se filtra por agencia, se compara una versión de prompts con otra y se encuentra la traza de un job a partir de su id.
 
-**Costo por job.** Un `UsageMetadataCallbackHandler` suma tokens de entrada y salida y cuenta las llamadas al LLM, y el resultado se guarda en `usage` con el costo calculado con `LLM_INPUT_PRICE_PER_MTOK` y `LLM_OUTPUT_PRICE_PER_MTOK`. Una reanudación suma al uso anterior. Con los precios configurados en `.env.example`, una cotización completa cuesta alrededor de USD 0,003.
+**Tokens y costo por job.** Un `UsageMetadataCallbackHandler` suma los tokens de entrada y salida que el proveedor informa en cada respuesta y cuenta las llamadas al LLM; el worker suma además el tiempo que estuvo ejecutando el grafo (`processing_seconds`). Una reanudación suma al uso anterior.
+
+`cost_usd` es una **estimación**: tokens × la tarifa paga configurada en `LLM_INPUT_PRICE_PER_MTOK` y `LLM_OUTPUT_PRICE_PER_MTOK`. `.env.example` trae la tarifa Standard de `gemini-3.5-flash-lite` (USD 0,30 por millón de tokens de entrada y 2,50 de salida, [página oficial de precios](https://ai.google.dev/gemini-api/docs/pricing), consultada el 26/11/2026). Con esa tarifa, la cotización del escenario 1 (19.343 tokens de entrada y 1.809 de salida) costaría USD 0,0103. En el plan gratuito de Gemini no se cobra; con las dos tarifas en 0 la pantalla muestra "Sin costo (plan gratuito)". La estimación no incluye los embeddings de las búsquedas (USD 0,15 por millón en el plan pago). Los `cost_usd` guardados en [docs/evidence/scenarios.json](docs/evidence/scenarios.json) se calcularon con una tarifa de ejemplo anterior (0,10 / 0,40); los tokens de ese archivo son los reales.
+
+El modelo queda fijado (`gemini-3.5-flash-lite`) y no con el alias `gemini-flash-lite-latest`: Google cambia el modelo de los alias `-latest` con cada versión, y con eso cambian la tarifa y el comportamiento.
 
 **Logs.** El worker registra cada decisión del supervisor (`Step 2 -> analyst: ... | feedback: ...`) y el fin de cada job en `logs/worker.log`.
 
@@ -291,8 +295,8 @@ Los tiempos incluyen el rate limiter de 10 pedidos por minuto compartido entre l
 ## Tests
 
 ```bash
-python -m pytest -m "not integration"   # 58 tests offline: sin LLM, sin Pinecone y sin Redis real
-python -m pytest                        # 59: suma la búsqueda real en Pinecone por agencia (necesita .env)
+python -m pytest -m "not integration"   # 60 tests offline: sin LLM, sin Pinecone y sin Redis real
+python -m pytest                        # 61: suma la búsqueda real en Pinecone por agencia (necesita .env)
 ```
 
 | Archivo | Qué prueba |
@@ -300,10 +304,10 @@ python -m pytest                        # 59: suma la búsqueda real en Pinecone
 | `test_agencies.py` | Perfiles válidos, hash de API keys, rotación e invalidación de keys |
 | `test_rag.py` | Loader y splitter sobre los documentos reales, ingesta incremental, BM25 async, aislamiento del catálogo por agencia; *integration:* búsqueda híbrida real por namespace |
 | `test_agents.py` | Reglas de precio por agencia, validación de inputs de tools, itinerario consecutivo, validación automática, reglas del supervisor y el grafo completo con un modelo guionado: aprobación, rechazo, pregunta sin propuesta, tope de pasos y segundo turno |
-| `test_jobs.py` | Conversaciones por agencia, un job activo por conversación, una aprobación por job, serializador del checkpoint y el worker de punta a punta (`WAITING_APPROVAL` → `DONE`, `FAILED`) |
+| `test_jobs.py` | Suma de uso y estimación de costo con la tarifa configurada, conversaciones por agencia, un job activo por conversación, una aprobación por job, serializador del checkpoint y el worker de punta a punta (`WAITING_APPROVAL` → `DONE`, `FAILED`) |
 | `test_api.py` | Autenticación, polling, listado de conversaciones y jobs por agencia, pantalla y keys de demo apagadas por defecto, `409` por conversación ocupada y por aprobación fuera de estado, aislamiento entre agencias, validación `422` e historial desde el checkpoint |
 
-Los 59 tests pasan en Python 3.12.16 y 3.14.7.
+Los 61 tests pasan en Python 3.12.16 y 3.14.7.
 
 Los tests del grafo usan `ScriptedChatModel` ([tests/fakes.py](tests/fakes.py)), un modelo que devuelve respuestas y tool calls en un orden fijo: prueban el flujo, las tools y las validaciones sin depender de un LLM.
 
@@ -326,7 +330,7 @@ Todas las variables están en [.env.example](.env.example) y se validan al arran
 | `LLM_PROVIDER` / `LLM_MODEL` | `gemini` / — | Proveedor (`gemini`, `openai`, `anthropic`) y modelo de los agentes |
 | `LLM_TEMPERATURE`, `LLM_MAX_TOKENS`, `LLM_TIMEOUT_SECONDS` | `0`, `2048`, `60` | Parámetros del modelo |
 | `LLM_REQUESTS_PER_MINUTE` | `10` | Rate limiter compartido por todos los jobs |
-| `LLM_INPUT_PRICE_PER_MTOK`, `LLM_OUTPUT_PRICE_PER_MTOK` | `0` | USD por millón de tokens, para el costo por job |
+| `LLM_INPUT_PRICE_PER_MTOK`, `LLM_OUTPUT_PRICE_PER_MTOK` | `0` | Tarifa paga en USD por millón de tokens, para estimar el costo por job (0 = sin estimación) |
 | `EMBEDDING_PROVIDER` / `EMBEDDING_MODEL` | `gemini` / — | Embeddings (`gemini` u `openai`) |
 | `GOOGLE_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | — | Solo la del proveedor elegido es obligatoria |
 | `PINECONE_API_KEY`, `PINECONE_INDEX_NAME`, `PINECONE_CLOUD`, `PINECONE_REGION` | — / — / `aws` / `us-east-1` | Índice serverless |
@@ -357,7 +361,7 @@ scripts/
   export_traces.py      exporta las trazas de LangSmith
 data/agencies/          una carpeta por agencia: agency.json + documentos .md
 docs/                   diagrama del grafo, evidencia de escenarios y trazas, capturas
-tests/                  58 tests offline + 1 de integración
+tests/                  60 tests offline + 1 de integración
 run.sh                  levanta todo con un solo comando
 ```
 

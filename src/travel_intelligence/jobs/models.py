@@ -23,7 +23,8 @@ class Usage(BaseModel):
     llm_calls: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
-    cost_usd: float = 0.0
+    cost_usd: float = Field(default=0.0, description="Estimación: tokens × tarifa paga configurada. En el plan gratuito no se cobra")
+    processing_seconds: float = Field(default=0.0, description="Tiempo que el worker estuvo ejecutando el grafo")
 
     def __add__(self, other: "Usage") -> "Usage":
         return Usage(
@@ -31,6 +32,7 @@ class Usage(BaseModel):
             input_tokens=self.input_tokens + other.input_tokens,
             output_tokens=self.output_tokens + other.output_tokens,
             cost_usd=round(self.cost_usd + other.cost_usd, 6),
+            processing_seconds=round(self.processing_seconds + other.processing_seconds, 1),
         )
 
 

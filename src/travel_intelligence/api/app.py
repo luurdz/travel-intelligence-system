@@ -126,7 +126,16 @@ async def ui_config(request: Request) -> UiConfig:
     is_local = request.client is not None and request.client.host in LOCAL_HOSTS
     if settings is not None and settings.demo_local_keys and is_local and DEMO_KEYS_FILE.exists():
         demo_keys = json.loads(DEMO_KEYS_FILE.read_text(encoding="utf-8"))
-    return UiConfig(demo_keys=demo_keys, trace_url_template=getattr(request.app.state, "trace_url_template", None))
+    pricing = (
+        {
+            "llm_model": settings.llm_model,
+            "llm_input_price_per_mtok": settings.llm_input_price_per_mtok,
+            "llm_output_price_per_mtok": settings.llm_output_price_per_mtok,
+        }
+        if settings is not None
+        else {}
+    )
+    return UiConfig(demo_keys=demo_keys, trace_url_template=getattr(request.app.state, "trace_url_template", None), **pricing)
 
 
 @app.get("/v1/agency", response_model=AgencyOut, tags=["agency"])

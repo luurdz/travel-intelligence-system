@@ -127,3 +127,33 @@ async def test_worker_marks_the_job_failed_when_the_graph_raises(redis, rumbo_su
     assert job.status == JobStatus.FAILED
     assert "AssertionError" in job.error
     await store.submit_message(conversation, "Otra consulta")  # a failed job frees the conversation
+
+
+def test_usage_adds_tokens_cost_and_processing_time_across_runs():
+    from travel_intelligence.jobs.models import Usage
+
+    total = Usage(llm_calls=10, input_tokens=1000, output_tokens=100, cost_usd=0.0005, processing_seconds=80.04) + Usage(
+        llm_calls=2, input_tokens=200, output_tokens=20, cost_usd=0.0001, processing_seconds=1.0
+    )
+    assert total == Usage(llm_calls=12, input_tokens=1200, output_tokens=120, cost_usd=0.0006, processing_seconds=81.0)
+
+
+def test_cost_is_estimated_with_the_configured_paid_prices():
+    from langchain_core.messages import AIMessage
+    from langchain_core.outputs import ChatGeneration, LLMResult
+
+    from travel_intelligence.observability import CountingUsageHandler, usage_from_handler
+
+    class Prices:
+        llm_input_price_per_mtok = 0.30
+        llm_output_price_per_mtok = 2.50
+
+    handler = CountingUsageHandler()
+    message = AIMessage("ok", usage_metadata={"input_tokens": 19343, "output_tokens": 1809, "total_tokens": 21152}, response_metadata={"model_name": "m"})
+    handler.on_llm_end(LLMResult(generations=[[ChatGeneration(message=message)]]))
+
+    usage = usage_from_handler(handler, Prices(), handler.llm_calls, processing_seconds=12.34)
+
+    assert (usage.llm_calls, usage.input_tokens, usage.output_tokens) == (1, 19343, 1809)
+    assert usage.cost_usd == round((19343 * 0.30 + 1809 * 2.50) / 1_000_000, 6)
+    assert usage.processing_seconds == 12.3

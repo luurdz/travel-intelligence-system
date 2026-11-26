@@ -50,6 +50,9 @@ class AgencyOut(BaseModel):
 class UiConfig(BaseModel):
     demo_keys: dict[str, str] | None = Field(default=None, description="API keys locales por agencia (solo con DEMO_LOCAL_KEYS y desde localhost)")
     trace_url_template: str | None = Field(default=None, description="URL de una traza de LangSmith con {run_id} para completar")
+    llm_model: str | None = None
+    llm_input_price_per_mtok: float = Field(default=0.0, description="Tarifa paga usada para estimar el costo (0 = no se estima)")
+    llm_output_price_per_mtok: float = 0.0
 
 
 class HealthOut(BaseModel):

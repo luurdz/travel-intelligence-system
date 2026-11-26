@@ -65,11 +65,19 @@ def resolve_trace_url_template(settings: Settings) -> str | None:
         return None
 
 
-def usage_from_handler(handler: UsageMetadataCallbackHandler, settings: Settings, llm_calls: int) -> Usage:
+def usage_from_handler(
+    handler: UsageMetadataCallbackHandler, settings: Settings, llm_calls: int, processing_seconds: float = 0.0
+) -> Usage:
     input_tokens = sum(u.get("input_tokens", 0) for u in handler.usage_metadata.values())
     output_tokens = sum(u.get("output_tokens", 0) for u in handler.usage_metadata.values())
     cost = (input_tokens * settings.llm_input_price_per_mtok + output_tokens * settings.llm_output_price_per_mtok) / 1_000_000
-    return Usage(llm_calls=llm_calls, input_tokens=input_tokens, output_tokens=output_tokens, cost_usd=round(cost, 6))
+    return Usage(
+        llm_calls=llm_calls,
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        cost_usd=round(cost, 6),
+        processing_seconds=round(processing_seconds, 1),
+    )
 
 
 class CountingUsageHandler(UsageMetadataCallbackHandler):

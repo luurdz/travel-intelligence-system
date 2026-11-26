@@ -157,7 +157,7 @@ const EXAMPLES = {
 const STATUS_TEXT = { PENDING: "En cola", RUNNING: "Trabajando", WAITING_APPROVAL: "Esperando tu aprobación", DONE: "Terminado", FAILED: "Falló" };
 const AGENT_NAMES = { supervisor: "Supervisor", researcher: "Investigador", analyst: "Analista", planner: "Planificador", copilot: "Copiloto", approval: "Aprobación" };
 
-const state = { keys: null, apiKey: null, agency: null, conversations: [], current: null, jobs: [], agentLog: [], traceUrl: null, timer: null };
+const state = { keys: null, apiKey: null, agency: null, conversations: [], current: null, jobs: [], agentLog: [], traceUrl: null, pricing: null, timer: null };
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -411,12 +411,29 @@ function meta(job) {
   const u = job.usage;
   const links = state.traceUrl ? job.trace_run_ids.map((id, i) =>
     el("a", { href: state.traceUrl.replace("{run_id}", id), target: "_blank", rel: "noopener" }, job.trace_run_ids.length > 1 ? `Traza ${i + 1}` : "Ver traza en LangSmith")) : [];
+  const total = seconds(job);
+  const copilot = Math.round(u.processing_seconds);
+  const waited = job.approved !== null && job.approved !== undefined ? Math.max(0, total - copilot) : 0;
   return el("div", { class: "meta" },
-    el("span", { title: "Desde que se envió el pedido; incluye la espera de la aprobación" }, `${seconds(job)} s desde el pedido`),
+    copilot > 0
+      ? el("span", { title: "Tiempo que el copiloto estuvo trabajando en el pedido" }, `Copiloto: ${copilot} s`)
+      : el("span", { title: "Pedido anterior a la medición del tiempo del copiloto" }, `${total} s desde el pedido`),
+    copilot > 0 && waited > 5 ? el("span", { title: "Desde que se envió el pedido hasta tu decisión, más la cola" }, `Esperó tu aprobación: ${waited} s`) : null,
     el("span", {}, `${u.llm_calls} llamadas al LLM`),
-    el("span", {}, `${(u.input_tokens + u.output_tokens).toLocaleString("es-AR")} tokens`),
-    el("span", {}, `USD ${u.cost_usd.toFixed(4)}`),
+    el("span", { title: `Entrada ${u.input_tokens.toLocaleString("es-AR")} · salida ${u.output_tokens.toLocaleString("es-AR")}. Los informa el proveedor en cada respuesta.` },
+      `${(u.input_tokens + u.output_tokens).toLocaleString("es-AR")} tokens`),
+    costView(u),
     ...links);
+}
+
+function costView(usage) {
+  const p = state.pricing;
+  if (!p || (!p.llm_input_price_per_mtok && !p.llm_output_price_per_mtok)) {
+    return el("span", { title: "No hay tarifa configurada: el plan gratuito no cobra los tokens" }, "Sin costo (plan gratuito)");
+  }
+  const title = `Estimación: tokens × tarifa paga de ${p.llm_model} (USD ${p.llm_input_price_per_mtok} entrada y ${p.llm_output_price_per_mtok} salida por millón). ` +
+    "No incluye los embeddings. En el plan gratuito no se cobra.";
+  return el("span", { title }, `Costo estimado en plan pago: USD ${usage.cost_usd.toFixed(4)}`);
 }
 
 function renderAgentLog() {
@@ -465,6 +482,7 @@ async function start() {
   const config = await api("/ui/config").catch(() => ({}));
   state.keys = config.demo_keys || null;
   state.traceUrl = config.trace_url_template || null;
+  state.pricing = config.llm_model ? config : null;
   renderAgencyPicker();
   if (state.keys) {
     const saved = storageGet("agency");
