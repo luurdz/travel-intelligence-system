@@ -31,10 +31,20 @@ def auth(key: str) -> dict[str, str]:
     return {"X-API-Key": key}
 
 
-async def test_health_needs_no_key(setup):
+async def test_health_needs_no_key_and_reports_a_dead_worker(setup):
     client, _ = setup
-    response = await client.get("/health")
-    assert response.json()["status"] == "ok"
+    assert (await client.get("/health")).json() | {"version": None} == {
+        "status": "degraded", "redis": True, "worker": False, "tracing": False, "version": None
+    }
+
+    await app.state.store.beat(30)
+
+    assert (await client.get("/health")).json()["status"] == "ok"
+
+
+async def test_ids_that_are_not_uuids_are_rejected(setup):
+    client, keys = setup
+    assert (await client.get("/v1/jobs/not-a-uuid", headers=auth(keys["rumbo-sur"]))).status_code == 422
 
 
 @pytest.mark.parametrize("headers", [{}, {"X-API-Key": "tis_invented"}])

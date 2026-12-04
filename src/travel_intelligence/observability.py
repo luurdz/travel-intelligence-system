@@ -26,9 +26,13 @@ def configure_tracing(settings: Settings) -> bool:
     return enabled
 
 
-def thread_id(job: Job) -> str:
+def thread_id_for(agency_id: str, conversation_id: str) -> str:
     """Hilo del checkpointer: una conversación de una agencia. Dos agencias nunca comparten hilo."""
-    return f"{job.agency_id}:{job.conversation_id}"
+    return f"{agency_id}:{conversation_id}"
+
+
+def thread_id(job: Job) -> str:
+    return thread_id_for(job.agency_id, job.conversation_id)
 
 
 def build_run_config(

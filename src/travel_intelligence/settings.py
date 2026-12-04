@@ -56,7 +56,7 @@ class Settings(BaseSettings):
     langsmith_api_key: SecretStr | None = None
     langsmith_project: str = "travel-intelligence-system"
     prompt_version: str = "v1"
-    log_level: str = "INFO"
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
     # Pantalla web: solo en una máquina de desarrollo, la pantalla puede leer las API keys de .agency_keys.json
     demo_local_keys: bool = False

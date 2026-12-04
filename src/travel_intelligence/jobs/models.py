@@ -74,3 +74,4 @@ class QueueMessage(BaseModel):
     action: Literal["run", "resume"]
     approved: bool | None = None
     note: str | None = None
+    supersedes: str | None = None

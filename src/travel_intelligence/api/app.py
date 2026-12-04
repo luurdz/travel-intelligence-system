@@ -8,7 +8,7 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Security, status
+from fastapi import Depends, FastAPI, HTTPException, Path as PathParam, Request, Security, status
 from fastapi.responses import FileResponse
 from fastapi.security import APIKeyHeader
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
@@ -30,7 +30,7 @@ from travel_intelligence.jobs.checkpointer import open_checkpointer
 from travel_intelligence.jobs.models import Conversation, Job, JobStatus
 from travel_intelligence.jobs.store import ConversationBusyError, JobStore
 from travel_intelligence.logging_config import configure_logging
-from travel_intelligence.observability import configure_tracing, resolve_trace_url_template
+from travel_intelligence.observability import configure_tracing, resolve_trace_url_template, thread_id_for
 from travel_intelligence.redis_client import connect_redis
 from travel_intelligence.settings import get_settings
 
@@ -39,6 +39,9 @@ API_VERSION = version("travel-intelligence-system")
 STATIC_DIR = Path(__file__).parent / "static"
 DEMO_KEYS_FILE = Path(".agency_keys.json")
 LOCAL_HOSTS = ("127.0.0.1", "::1", "localhost")
+UUID_PATTERN = r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+ConversationId = Annotated[str, PathParam(pattern=UUID_PATTERN, description="Id de la conversación (UUID)")]
+JobId = Annotated[str, PathParam(pattern=UUID_PATTERN, description="Id del job (UUID)")]
 
 
 @asynccontextmanager
@@ -107,9 +110,16 @@ def to_conversation_message(message: BaseMessage) -> ConversationMessage | None:
 async def health(request: Request) -> HealthOut:
     try:
         redis_ok = bool(await request.app.state.redis.ping())
+        worker_ok = await request.app.state.store.worker_alive()
     except Exception:
-        redis_ok = False
-    return HealthOut(status="ok" if redis_ok else "degraded", redis=redis_ok, tracing=request.app.state.tracing, version=API_VERSION)
+        redis_ok = worker_ok = False
+    return HealthOut(
+        status="ok" if redis_ok and worker_ok else "degraded",
+        redis=redis_ok,
+        worker=worker_ok,
+        tracing=request.app.state.tracing,
+        version=API_VERSION,
+    )
 
 
 @app.get("/", include_in_schema=False)
@@ -125,7 +135,7 @@ async def ui_config(request: Request) -> UiConfig:
     demo_keys = None
     is_local = request.client is not None and request.client.host in LOCAL_HOSTS
     if settings is not None and settings.demo_local_keys and is_local and DEMO_KEYS_FILE.exists():
-        demo_keys = json.loads(DEMO_KEYS_FILE.read_text(encoding="utf-8"))
+        demo_keys = json.loads(await asyncio.to_thread(DEMO_KEYS_FILE.read_text, encoding="utf-8"))
     pricing = (
         {
             "llm_model": settings.llm_model,
@@ -156,18 +166,18 @@ async def list_conversations(agency: Agency, store: Store) -> list[ConversationO
 
 
 @app.get("/v1/conversations/{conversation_id}/jobs", response_model=list[Job], tags=["conversations"])
-async def list_conversation_jobs(conversation_id: str, agency: Agency, store: Store) -> list[Job]:
+async def list_conversation_jobs(conversation_id: ConversationId, agency: Agency, store: Store) -> list[Job]:
     """Un job por pedido del vendedor, en orden, con su propuesta, decisión y uso."""
     return await store.list_jobs(await load_conversation(store, agency, conversation_id))
 
 
 @app.get("/v1/conversations/{conversation_id}", response_model=ConversationOut, tags=["conversations"])
 async def get_conversation(
-    conversation_id: str, request: Request, agency: Agency, store: Store, include_agents: bool = False
+    conversation_id: ConversationId, request: Request, agency: Agency, store: Store, include_agents: bool = False
 ) -> ConversationOut:
     """Historial de la conversación, leído del checkpoint de LangGraph en Redis."""
     conversation = await load_conversation(store, agency, conversation_id)
-    config = {"configurable": {"thread_id": f"{agency.agency_id}:{conversation_id}", "checkpoint_ns": ""}}
+    config = {"configurable": {"thread_id": thread_id_for(agency.agency_id, conversation_id), "checkpoint_ns": ""}}
     checkpoint = await request.app.state.checkpointer.aget_tuple(config)
     raw_messages = checkpoint.checkpoint["channel_values"].get("messages", []) if checkpoint else []
     messages = [m for m in map(to_conversation_message, raw_messages) if m and (include_agents or m.role != "agent")]
@@ -179,10 +189,13 @@ async def get_conversation(
     status_code=status.HTTP_202_ACCEPTED,
     response_model=JobAccepted,
     tags=["conversations"],
-    responses={409: {"description": "La conversación tiene un pedido sin terminar"}},
+    responses={409: {"description": "La conversación tiene un pedido trabajando"}},
 )
-async def send_message(conversation_id: str, body: MessageCreate, agency: Agency, store: Store) -> JobAccepted:
-    """Encola el pedido y responde enseguida con el job_id. El resultado se consulta en GET /v1/jobs/{job_id}."""
+async def send_message(conversation_id: ConversationId, body: MessageCreate, agency: Agency, store: Store) -> JobAccepted:
+    """Encola el pedido y responde enseguida con el job_id. El resultado se consulta en GET /v1/jobs/{job_id}.
+
+    Si la conversación tiene una propuesta esperando aprobación, queda como borrador y se procesa el pedido nuevo.
+    """
     conversation = await load_conversation(store, agency, conversation_id)
     try:
         job = await store.submit_message(conversation, body.text)
@@ -192,7 +205,7 @@ async def send_message(conversation_id: str, body: MessageCreate, agency: Agency
 
 
 @app.get("/v1/jobs/{job_id}", response_model=Job, tags=["jobs"])
-async def get_job(job_id: str, agency: Agency, store: Store) -> Job:
+async def get_job(job_id: JobId, agency: Agency, store: Store) -> Job:
     return await load_job(store, agency, job_id)
 
 
@@ -203,7 +216,7 @@ async def get_job(job_id: str, agency: Agency, store: Store) -> Job:
     tags=["jobs"],
     responses={409: {"description": "El job no está esperando aprobación"}},
 )
-async def approve_job(job_id: str, body: ApprovalCreate, agency: Agency, store: Store) -> JobAccepted:
+async def approve_job(job_id: JobId, body: ApprovalCreate, agency: Agency, store: Store) -> JobAccepted:
     """Decisión del vendedor sobre la propuesta: enviarla y registrar la reserva, o dejarla como borrador."""
     job = await load_job(store, agency, job_id)
     if not await store.enqueue_resume(job, body.approved, body.note):

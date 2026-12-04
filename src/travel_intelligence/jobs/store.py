@@ -1,20 +1,30 @@
 """Estado de conversaciones y jobs en Redis, y la cola que consume el worker."""
 
 import json
+import logging
 import uuid
 from datetime import datetime, timezone
 from typing import Any
 
+from pydantic import ValidationError
 from redis.asyncio import Redis
+from redis.exceptions import WatchError
 
 from travel_intelligence.jobs.models import Conversation, FINAL_STATUSES, Job, JobStatus, QueueMessage
 
 QUEUE_KEY = "tis:queue"
+PROCESSING_KEY = "tis:queue:processing"
+DEAD_LETTER_KEY = "tis:queue:dead"
+HEARTBEAT_KEY = "tis:worker:heartbeat"
 JOB_KEY_PREFIX = "tis:job:"
 CONVERSATION_KEY_PREFIX = "tis:conversation:"
 QUEUE_WAIT_SECONDS = 5
 JSON_FIELDS = ("approval_request", "result", "usage", "trace_run_ids")
 LIST_LIMIT = 50
+INTERRUPTED_ERROR = "Interrumpido por un reinicio del worker. Volvé a enviar el pedido."
+SUPERSEDED_NOTE = "Reemplazada por un nuevo mensaje del vendedor."
+
+logger = logging.getLogger(__name__)
 
 
 def job_key(job_id: str) -> str:
@@ -74,18 +84,27 @@ class JobStore:
 
     async def get_conversation(self, agency_id: str, conversation_id: str) -> Conversation | None:
         data = await self.redis.hgetall(conversation_key(conversation_id))
-        if not data or data["agency_id"] != agency_id:
+        if data.get("agency_id") != agency_id:
             return None
         return Conversation(**data)
 
     # Jobs
 
     async def submit_message(self, conversation: Conversation, message: str) -> Job:
-        """Crea el job y lo encola. Falla si la conversación ya tiene un job sin terminar."""
+        """Crea el job y lo encola.
+
+        Si la conversación tiene una propuesta esperando aprobación, el mensaje nuevo la deja como borrador:
+        el worker la rechaza antes de procesar el pedido nuevo. Si tiene un job trabajando, falla.
+        """
         job_id = str(uuid.uuid4())
         conv_key = conversation_key(conversation.conversation_id)
+        supersedes = None
         if not await self.redis.hsetnx(conv_key, "active_job_id", job_id):
-            raise ConversationBusyError(await self.redis.hget(conv_key, "active_job_id"))
+            active_id = await self.redis.hget(conv_key, "active_job_id")
+            supersedes = await self._supersede(active_id)
+            if supersedes is None:
+                raise ConversationBusyError(active_id)
+            await self.redis.hset(conv_key, "active_job_id", job_id)
         timestamp = now()
         job = Job(
             job_id=job_id,
@@ -102,9 +121,21 @@ class JobStore:
             pipe.expire(conv_key, self.ttl)
             pipe.rpush(conversation_jobs_key(conversation.conversation_id), job_id)
             pipe.expire(conversation_jobs_key(conversation.conversation_id), self.ttl)
-            pipe.lpush(QUEUE_KEY, QueueMessage(job_id=job_id, action="run").model_dump_json())
+            pipe.lpush(QUEUE_KEY, QueueMessage(job_id=job_id, action="run", supersedes=supersedes).model_dump_json())
             await pipe.execute()
         return job
+
+    async def _supersede(self, active_id: str | None) -> str | None:
+        """Toma la decisión de una propuesta en espera, si nadie la tomó antes. Devuelve su job_id o None."""
+        if active_id is None:
+            return None
+        key = job_key(active_id)
+        if await self.redis.hget(key, "status") != JobStatus.WAITING_APPROVAL:
+            return None
+        if not await self.redis.hsetnx(key, "approved", "False"):
+            return None
+        await self.redis.hset(key, mapping={"status": JobStatus.PENDING, "updated_at": now(), "approval_note": SUPERSEDED_NOTE})
+        return active_id
 
     async def get_job(self, job_id: str, agency_id: str | None = None) -> Job | None:
         data = await self.redis.hgetall(job_key(job_id))
@@ -122,14 +153,23 @@ class JobStore:
         return [job for job in jobs if job is not None]
 
     async def update_job(self, job: Job, status: JobStatus, **fields: Any) -> Job:
+        """Guarda el job. Al terminar libera la conversación, solo si sigue siendo su job activo."""
         updated = job.model_copy(update={"status": status, "updated_at": now(), **fields})
-        async with self.redis.pipeline(transaction=True) as pipe:
-            pipe.hset(job_key(job.job_id), mapping=self._serialize(updated))
-            pipe.expire(job_key(job.job_id), self.ttl)
-            if status in FINAL_STATUSES:
-                pipe.hdel(conversation_key(job.conversation_id), "active_job_id")
-            await pipe.execute()
-        return updated
+        conv_key = conversation_key(job.conversation_id)
+        while True:
+            async with self.redis.pipeline(transaction=True) as pipe:
+                try:
+                    await pipe.watch(conv_key)
+                    active_id = await pipe.hget(conv_key, "active_job_id")
+                    pipe.multi()
+                    pipe.hset(job_key(job.job_id), mapping=self._serialize(updated))
+                    pipe.expire(job_key(job.job_id), self.ttl)
+                    if status in FINAL_STATUSES and active_id == job.job_id:
+                        pipe.hdel(conv_key, "active_job_id")
+                    await pipe.execute()
+                    return updated
+                except WatchError:
+                    continue
 
     async def enqueue_resume(self, job: Job, approved: bool, note: str | None) -> bool:
         """Encola la decisión del vendedor. Solo se acepta una decisión por job en espera."""
@@ -144,11 +184,53 @@ class JobStore:
             await pipe.execute()
         return True
 
-    async def next_message(self, timeout: int = QUEUE_WAIT_SECONDS) -> QueueMessage | None:
-        item = await self.redis.brpop([QUEUE_KEY], timeout=timeout)
-        if item is None:
+    # Queue: BLMOVE leaves each message in a processing list until the worker acknowledges it
+
+    async def next_message(self, timeout: int = QUEUE_WAIT_SECONDS) -> tuple[str, QueueMessage] | None:
+        """Siguiente mensaje, que queda en la lista de procesamiento hasta ack(). Los inválidos van a la cola de descarte."""
+        payload = await self.redis.blmove(QUEUE_KEY, PROCESSING_KEY, timeout, "RIGHT", "LEFT")
+        if payload is None:
             return None
-        return QueueMessage.model_validate_json(item[1])
+        try:
+            return payload, QueueMessage.model_validate_json(payload)
+        except ValidationError:
+            logger.error("Invalid queue message moved to %s: %.200s", DEAD_LETTER_KEY, payload)
+            await self._discard(payload)
+            return None
+
+    async def ack(self, payload: str) -> None:
+        await self.redis.lrem(PROCESSING_KEY, 1, payload)
+
+    async def recover_interrupted(self) -> int:
+        """Al arrancar el worker: los mensajes que quedaron a medias marcan su job como FAILED y liberan la conversación."""
+        recovered = 0
+        for payload in await self.redis.lrange(PROCESSING_KEY, 0, -1):
+            try:
+                message = QueueMessage.model_validate_json(payload)
+            except ValidationError:
+                await self._discard(payload)
+                continue
+            for job_id in filter(None, (message.supersedes, message.job_id)):
+                job = await self.get_job(job_id)
+                if job is not None and job.status in (JobStatus.PENDING, JobStatus.RUNNING):
+                    await self.update_job(job, JobStatus.FAILED, error=INTERRUPTED_ERROR)
+                    recovered += 1
+            await self.ack(payload)
+        return recovered
+
+    async def _discard(self, payload: str) -> None:
+        async with self.redis.pipeline(transaction=True) as pipe:
+            pipe.lpush(DEAD_LETTER_KEY, payload)
+            pipe.lrem(PROCESSING_KEY, 1, payload)
+            await pipe.execute()
+
+    # Worker heartbeat
+
+    async def beat(self, ttl_seconds: int) -> None:
+        await self.redis.set(HEARTBEAT_KEY, now(), ex=ttl_seconds)
+
+    async def worker_alive(self) -> bool:
+        return bool(await self.redis.exists(HEARTBEAT_KEY))
 
     @staticmethod
     def _serialize(job: Job) -> dict[str, str]:

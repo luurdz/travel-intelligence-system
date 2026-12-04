@@ -58,5 +58,6 @@ class UiConfig(BaseModel):
 class HealthOut(BaseModel):
     status: Literal["ok", "degraded"]
     redis: bool
+    worker: bool = Field(description="El worker escribió su latido en los últimos 30 segundos")
     tracing: bool
     version: str
