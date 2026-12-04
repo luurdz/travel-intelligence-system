@@ -3,7 +3,8 @@
 import logging
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
+from langgraph.errors import GraphRecursionError
 from langgraph.prebuilt import create_react_agent
 from langgraph.runtime import Runtime
 
@@ -26,6 +27,19 @@ def research_text(state: QuoteState) -> str:
     return state["research"].model_dump_json(indent=2, exclude={"answer"})
 
 
+async def run_until_limit(agent, request: str) -> list[BaseMessage]:
+    """Corre el agente ReAct. Si llega al límite de pasos, devuelve los mensajes que alcanzó a producir."""
+    messages: list[BaseMessage] = [HumanMessage(request)]
+    try:
+        async for values in agent.astream(
+            {"messages": messages}, {"recursion_limit": RESEARCH_RECURSION_LIMIT}, stream_mode="values"
+        ):
+            messages = values["messages"]
+    except GraphRecursionError:
+        logger.warning("Researcher reached %d steps, continuing with %d messages", RESEARCH_RECURSION_LIMIT, len(messages))
+    return messages
+
+
 def make_researcher_node(llm: BaseChatModel):
     extractor = llm.with_structured_output(ResearchNotes)
 
@@ -38,13 +52,14 @@ def make_researcher_node(llm: BaseChatModel):
             name="researcher",
         )
         request = with_feedback(f"Pedido del vendedor:\n{state['request']}", state)
-        result = await agent.ainvoke({"messages": [HumanMessage(request)]}, {"recursion_limit": RESEARCH_RECURSION_LIMIT})
+        messages = await run_until_limit(agent, request)
         # The search results and the agent's summary are turned into ResearchNotes in a separate call:
         # Gemini rejects a structured-output request whose history ends with a model turn.
-        fragments = "\n\n".join(m.text for m in result["messages"] if isinstance(m, ToolMessage))
+        fragments = "\n\n".join(m.text for m in messages if isinstance(m, ToolMessage))
+        summary = messages[-1].text if isinstance(messages[-1], AIMessage) else "sin resumen"
         notes: ResearchNotes = await extractor.ainvoke([
             SystemMessage(EXTRACTION_PROMPT),
-            HumanMessage(f"{request}\n\nFragmentos encontrados:\n{fragments or 'ninguno'}\n\nResumen del investigador:\n{result['messages'][-1].text}"),
+            HumanMessage(f"{request}\n\nFragmentos encontrados:\n{fragments or 'ninguno'}\n\nResumen del investigador:\n{summary}"),
         ])
         update = {"research": notes, "messages": [AIMessage(notes.answer, name="researcher")]}
         previous = state.get("research")

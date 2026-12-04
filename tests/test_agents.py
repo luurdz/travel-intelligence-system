@@ -236,3 +236,24 @@ async def test_step_cap_stops_the_loop(rumbo_sur):
     )
     assert state["step_count"] == 2
     assert state["next_agent"] == "FINISH"
+
+
+async def test_researcher_over_the_step_limit_continues_with_what_it_found(rumbo_sur):
+    from travel_intelligence.agents.specialists import RESEARCH_RECURSION_LIMIT
+
+    searches = [call("search_documentation", query=f"Cusco {i}") for i in range(RESEARCH_RECURSION_LIMIT // 2)]
+    script = [call("SupervisorDecision", next_agent="researcher", reason="Faltan datos.")] + searches + [
+        call("ResearchNotes", **CUSCO_NOTES),
+        call("SupervisorDecision", next_agent="FINISH", reason="Alcanza."),
+    ]
+    rag = FakeRAG([CUSCO_DOC])
+    graph = build_quote_graph(ScriptedChatModel(responses=script), max_steps=8, checkpointer=InMemorySaver())
+
+    state = await graph.ainvoke(
+        {"messages": [HumanMessage("Contame del paquete Cusco")]},
+        {"configurable": {"thread_id": "conv-limit"}},
+        context=QuoteContext(agency=rumbo_sur, rag=rag),
+    )
+
+    assert len(rag.queries) >= 5
+    assert state["research"].package_name == "Cusco y Machu Picchu"
