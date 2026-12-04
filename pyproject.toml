@@ -49,7 +49,7 @@ testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 markers = [
-    "integration: tests that call Pinecone and the embedding API (need .env keys)",
+    "integration: tests that call Pinecone, Redis and the embedding API (need .env keys)",
 ]
 filterwarnings = [
     "ignore::DeprecationWarning",

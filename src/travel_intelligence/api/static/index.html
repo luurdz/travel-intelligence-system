@@ -320,9 +320,11 @@ function renderThread() {
   const atBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
   thread.replaceChildren(...items);
   if (atBottom || state.jobs.length) thread.scrollTop = thread.scrollHeight;
-  const busy = state.jobs.some((j) => !["DONE", "FAILED"].includes(j.status));
+  const busy = state.jobs.some((j) => j.status === "PENDING" || j.status === "RUNNING");
   const waiting = state.jobs.some((j) => j.status === "WAITING_APPROVAL");
-  setComposer(!busy, waiting ? "Aprobá o rechazá la propuesta para seguir." : busy ? "El copiloto está trabajando en el pedido." : "Enter envía · Shift+Enter nueva línea");
+  setComposer(!busy, busy ? "El copiloto está trabajando en el pedido."
+    : waiting ? "Aprobá o rechazá la propuesta. Si escribís un pedido nuevo, la propuesta queda como borrador."
+    : "Enter envía · Shift+Enter nueva línea");
 }
 
 function setComposer(enabled, hint) {
@@ -462,7 +464,7 @@ async function checkHealth() {
   try {
     const health = await api("/health");
     $("health-dot").className = `dot ${health.status === "ok" ? "ok" : "bad"}`;
-    $("health-text").textContent = `API ${health.version} · Redis ${health.redis ? "ok" : "caído"} · trazas ${health.tracing ? "on" : "off"}`;
+    $("health-text").textContent = `API ${health.version} · Redis ${health.redis ? "ok" : "caído"} · worker ${health.worker ? "ok" : "caído"} · trazas ${health.tracing ? "on" : "off"}`;
   } catch {
     $("health-dot").className = "dot bad";
     $("health-text").textContent = "API no disponible";

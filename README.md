@@ -89,7 +89,7 @@ flowchart LR
 ```
 
 - **La API nunca llama al LLM.** `POST /v1/conversations/{id}/messages` guarda el job como `PENDING`, lo encola y responde `202` con el `job_id`. El vendedor consulta el estado con `GET /v1/jobs/{job_id}`.
-- **El worker** toma jobs de la cola con hasta `MAX_CONCURRENT_JOBS` en paralelo (semáforo de asyncio) y un solo rate limiter compartido para el LLM.
+- **El worker** toma jobs de la cola con hasta `MAX_CONCURRENT_JOBS` en paralelo (semáforo de asyncio) y un solo rate limiter compartido para el LLM. Cómo se comporta ante caídas está en [Persistencia](#persistencia).
 - **El grafo** recibe por *runtime context* (no por el estado) la agencia y su RAG: el checkpoint guarda solo datos de la conversación, y el mismo grafo compilado sirve a todas las agencias.
 - **Todo es asíncrono**: FastAPI, `redis.asyncio`, el checkpointer `AsyncRedisSaver`, el cliente `AsyncPinecone`, `aembed_query` y `ainvoke` en todos los nodos y tools. No hay llamadas síncronas a servicios externos dentro de funciones `async`.
 
@@ -153,7 +153,8 @@ graph TD;
 | El corpus de BM25 se lee de Pinecone (con TTL) | El worker no depende de archivos locales: los documentos de la agencia viven en un solo lugar |
 | Búsqueda híbrida BM25 + vectorial con RRF (pesos 0,3 / 0,7) | BM25 encuentra nombres propios y códigos exactos; la búsqueda vectorial, preguntas parafraseadas. Los pesos vienen de la evaluación de la unidad 4 |
 | La API encola y el worker ejecuta | Una cotización tarda entre 40 segundos y 4 minutos con el plan gratuito: ningún request HTTP queda esperando al LLM |
-| Una sola consulta activa por conversación (`409`) | Dos turnos en paralelo sobre el mismo hilo del checkpointer se pisarían |
+| Un solo pedido trabajando por conversación (`409`) | Dos turnos en paralelo sobre el mismo hilo del checkpointer se pisarían. Un mensaje nuevo sobre una propuesta que espera aprobación no da `409`: la deja como borrador y el worker la cierra antes de procesar el pedido nuevo |
+| La cola usa `BLMOVE` a una lista de procesamiento | Un mensaje sale de esa lista solo cuando el worker terminó con él: si el worker muere a mitad de un pedido, al arrancar de nuevo lo encuentra |
 | La agencia y el RAG van en el *runtime context*, no en el estado | El checkpoint guarda solo datos serializables de la conversación, y el mismo grafo compilado sirve a todas las agencias |
 | El serializador del checkpointer tiene una lista blanca de clases | Solo se reconstruyen las clases Pydantic del estado (`agents/schemas.py`), nunca un tipo arbitrario guardado en Redis |
 | API keys con hash SHA-256 en Redis | Una filtración de Redis no expone credenciales; emitir una key nueva invalida la anterior |
@@ -179,18 +180,18 @@ Todas las rutas `/v1` necesitan el header `X-API-Key` con la key de la agencia. 
 
 | Método | Ruta | Qué hace | Respuestas |
 |---|---|---|---|
-| GET | `/health` | Estado de Redis y del tracing (sin key) | 200 |
+| GET | `/health` | Estado de Redis, del worker (latido de los últimos 30 s) y del tracing (sin key). `degraded` si Redis o el worker no responden | 200 |
 | GET | `/ui/config` | Keys locales de demo y URL de las trazas para la pantalla (sin key) | 200 |
 | GET | `/v1/agency` | Agencia de la key y sus reglas comerciales | 200, 401 |
 | POST | `/v1/conversations` | Crea una conversación para un cliente (`client_reference` opcional) | 201, 401, 422 |
 | GET | `/v1/conversations` | Conversaciones de la agencia, de la más nueva a la más vieja | 200, 401 |
 | GET | `/v1/conversations/{id}/jobs` | Un job por pedido, con su propuesta, la decisión del vendedor, el uso y las trazas | 200, 404 |
 | GET | `/v1/conversations/{id}` | Historial leído del checkpoint (`?include_agents=true` suma los mensajes internos) | 200, 404 |
-| POST | `/v1/conversations/{id}/messages` | Encola un pedido (`text`, de 3 a 2000 caracteres) | 202, 404, 409, 422 |
+| POST | `/v1/conversations/{id}/messages` | Encola un pedido (`text`, de 3 a 2000 caracteres). Si hay una propuesta esperando aprobación, queda como borrador | 202, 404, 409 (hay un pedido trabajando), 422 |
 | GET | `/v1/jobs/{job_id}` | Estado, propuesta para aprobar, resultado, error y uso | 200, 404 |
 | POST | `/v1/jobs/{job_id}/approval` | Decisión del vendedor (`approved`, `note`) | 202, 404, 409, 422 |
 
-Estados de un job: `PENDING` → `RUNNING` → `WAITING_APPROVAL` (si hay propuesta) → `PENDING` → `RUNNING` → `DONE`, o `FAILED` ante cualquier excepción (con el error en `error`).
+Estados de un job: `PENDING` → `RUNNING` → `WAITING_APPROVAL` (si hay propuesta) → `PENDING` → `RUNNING` → `DONE`, o `FAILED` ante cualquier excepción o si el worker se reinició en el medio (el motivo queda en `error`; el detalle técnico, en el log del worker). Los ids de las rutas tienen que ser UUID (`422` si no).
 
 ```bash
 KEY=$(python -c "import json; print(json.load(open('.agency_keys.json'))['rumbo-sur'])")
@@ -248,7 +249,10 @@ Para sumar una agencia: crear `data/agencies/<id>/agency.json` y sus `.md`, y co
 | `tis:conversation:{id}` | Agencia, referencia del cliente y job activo | `JOB_TTL_SECONDS` |
 | `tis:conversation:{id}:jobs` | Jobs de la conversación, en orden | `JOB_TTL_SECONDS` |
 | `tis:job:{id}` | Estado, pedido, propuesta, decisión y nota del vendedor, resultado, error, uso e ids de trazas | `JOB_TTL_SECONDS` |
-| `tis:queue` | Cola de mensajes `run` y `resume` (LPUSH / BRPOP) | — |
+| `tis:queue` | Cola de mensajes `run` y `resume` (LPUSH) | — |
+| `tis:queue:processing` | Mensajes que el worker está procesando (BLMOVE desde `tis:queue`; salen con el ack) | — |
+| `tis:queue:dead` | Mensajes que no pasan la validación de `QueueMessage` | — |
+| `tis:worker:heartbeat` | Último latido del worker | 30 s |
 | `checkpoint:*`, `checkpoint_write:*` | Checkpoints de LangGraph (`AsyncRedisSaver`), hilo `{agency_id}:{conversation_id}` | `JOB_TTL_SECONDS`, se renueva al leer |
 
 El checkpointer guarda el estado del grafo después de cada nodo. Por eso:
@@ -256,6 +260,21 @@ El checkpointer guarda el estado del grafo después de cada nodo. Por eso:
 - **La conversación sobrevive a un reinicio.** En el escenario 5 se apagaron la API y el worker entre dos turnos; el segundo turno ("Ahora son 4 pasajeros y pagan el total en efectivo") se cotizó sobre el paquete del primero, con el mismo itinerario, y el historial se leyó del checkpoint.
 - **La aprobación puede llegar horas después.** El job queda en `WAITING_APPROVAL` y el grafo se reanuda desde el `interrupt()` con `Command(resume=...)`, aunque el worker se haya reiniciado.
 - **Un hilo nunca mezcla agencias.** El `thread_id` incluye el `agency_id`.
+
+`tests/test_persistence.py` lo prueba contra Redis real: abre el checkpointer, deja una conversación esperando aprobación, lo cierra, abre uno nuevo, aprueba y sigue con otro turno.
+
+**Caídas del worker.**
+
+- **Muerte a mitad de un pedido.** El mensaje queda en `tis:queue:processing`. Al arrancar, el worker marca esos jobs como `FAILED` ("Interrumpido por un reinicio del worker") y libera la conversación. No los vuelve a correr solos: el turno pudo haber quedado a medias en el checkpoint, y repetirlo duplicaría el mensaje del vendedor en el historial.
+- **Ctrl+C o SIGTERM.** Cancela los jobs en curso y los deja `FAILED` con el mismo motivo.
+- **Errores de Redis al leer la cola.** El loop los registra y reintenta con espera creciente, hasta 30 s.
+- **Visibilidad.** El worker escribe un latido cada 10 s, y `/health` responde `degraded` si falta.
+
+Se probó en vivo matando el proceso del worker con un pedido en curso:
+
+1. `/health` pasó a `worker: false`.
+2. El job quedó en `RUNNING` y un mensaje nuevo daba `409`.
+3. Al levantar el worker, el job pasó a `FAILED` y la conversación aceptó el pedido de nuevo.
 
 ## Observabilidad y costos
 
@@ -295,19 +314,20 @@ Los tiempos incluyen el rate limiter de 10 pedidos por minuto compartido entre l
 ## Tests
 
 ```bash
-python -m pytest -m "not integration"   # 60 tests offline: sin LLM, sin Pinecone y sin Redis real
-python -m pytest                        # 61: suma la búsqueda real en Pinecone por agencia (necesita .env)
+python -m pytest -m "not integration"   # 71 tests offline: sin LLM, sin Pinecone y sin Redis real
+python -m pytest                        # 73: suma la búsqueda real en Pinecone y el reinicio del checkpointer en Redis (necesita .env)
 ```
 
 | Archivo | Qué prueba |
 |---|---|
 | `test_agencies.py` | Perfiles válidos, hash de API keys, rotación e invalidación de keys |
 | `test_rag.py` | Loader y splitter sobre los documentos reales, ingesta incremental, BM25 async, aislamiento del catálogo por agencia; *integration:* búsqueda híbrida real por namespace |
-| `test_agents.py` | Reglas de precio por agencia, validación de inputs de tools, itinerario consecutivo, validación automática, reglas del supervisor y el grafo completo con un modelo guionado: aprobación, rechazo, pregunta sin propuesta, tope de pasos y segundo turno |
-| `test_jobs.py` | Suma de uso y estimación de costo con la tarifa configurada, conversaciones por agencia, un job activo por conversación, una aprobación por job, serializador del checkpoint y el worker de punta a punta (`WAITING_APPROVAL` → `DONE`, `FAILED`) |
-| `test_api.py` | Autenticación, polling, listado de conversaciones y jobs por agencia, pantalla y keys de demo apagadas por defecto, `409` por conversación ocupada y por aprobación fuera de estado, aislamiento entre agencias, validación `422` e historial desde el checkpoint |
+| `test_agents.py` | Reglas de precio por agencia, validación de inputs de tools, itinerario consecutivo, validación automática, reglas del supervisor y el grafo completo con un modelo guionado: aprobación, rechazo, pregunta sin propuesta, tope de pasos, investigador que llega a su límite de búsquedas y segundo turno |
+| `test_jobs.py` | Suma de uso y estimación de costo, conversaciones por agencia, un job trabajando por conversación, una aprobación por job, mensaje nuevo que deja como borrador la propuesta pendiente, lista de procesamiento y ack, cola de descarte, recuperación al arrancar, apagado en medio de un job, loop que sobrevive a errores de Redis, latido, serializador del checkpoint y el worker de punta a punta |
+| `test_persistence.py` | *integration:* conversación y aprobación pendiente que sobreviven al cierre y reapertura del checkpointer en Redis real |
+| `test_api.py` | Autenticación, `/health` con el worker caído, ids que no son UUID, polling, listado de conversaciones y jobs por agencia, pantalla y keys de demo apagadas por defecto, `409` por conversación ocupada y por aprobación fuera de estado, aislamiento entre agencias, validación `422` e historial desde el checkpoint |
 
-Los 61 tests pasan en Python 3.12.16 y 3.14.7.
+Los 73 tests pasan en Python 3.12.16 y 3.14.7. La primera corrida descarga el encoding `cl100k_base` de tiktoken (lo usa el splitter): sin internet, hace falta tenerlo en la caché (`TIKTOKEN_CACHE_DIR`).
 
 Los tests del grafo usan `ScriptedChatModel` ([tests/fakes.py](tests/fakes.py)), un modelo que devuelve respuestas y tool calls en un orden fijo: prueban el flujo, las tools y las validaciones sin depender de un LLM.
 
@@ -317,9 +337,9 @@ Los tests del grafo usan `ScriptedChatModel` ([tests/fakes.py](tests/fakes.py)),
 |---|---|---|
 | Arquitectura y coherencia del sistema | 30% | Un paquete (`src/travel_intelligence/`) con LLM, RAG, agentes, jobs y API en un flujo: [Arquitectura](#arquitectura), [Grafo de agentes](#grafo-de-agentes), [Decisiones técnicas](#decisiones-técnicas). 5 escenarios de punta a punta |
 | Robustez técnica: asincronía y validación | 25% | `async`/`await` en API, worker, grafo, tools, RAG (`AsyncPinecone`, `aembed_query`) y Redis; Pydantic en settings, API (`api/schemas.py`), inputs de tools (`QuoteInput`, `SearchInput`), salidas de agentes (`ResearchNotes`, `Itinerary`, `SupervisorDecision`, `Proposal`) y jobs (`jobs/models.py`) |
-| Persistencia y observabilidad | 20% | `AsyncRedisSaver` con TTL y serializador restringido ([Persistencia](#persistencia)); conversación que sobrevive al reinicio (escenario 5); LangSmith con tags y metadata por agencia, uso y costo por job ([Observabilidad](#observabilidad-y-costos)) |
+| Persistencia y observabilidad | 20% | `AsyncRedisSaver` con TTL y serializador restringido ([Persistencia](#persistencia)); conversación que sobrevive al reinicio (escenario 5 y `test_persistence.py` contra Redis real); cola que no pierde pedidos y latido del worker en `/health`; LangSmith con tags y metadata por agencia, uso y costo por job ([Observabilidad](#observabilidad-y-costos)) |
 | Documentación y despliegue | 15% | Este README con los diagramas; `./run.sh` como único comando; OpenAPI en `/docs` y pantalla web en `/` |
-| Entorno y estándares de código | 10% | `requires-python >= 3.12`, dependencias en `pyproject.toml` (y extra `dev`), `pydantic-settings` y `.env.example` sin valores fijos en el código, layout `src/` |
+| Entorno y estándares de código | 10% | `requires-python >= 3.12`, dependencias en `pyproject.toml` con versión mínima y máxima (y extra `dev`), `pydantic-settings` y `.env.example` sin valores fijos en el código, layout `src/` |
 
 ## Configuración
 
@@ -361,7 +381,7 @@ scripts/
   export_traces.py      exporta las trazas de LangSmith
 data/agencies/          una carpeta por agencia: agency.json + documentos .md
 docs/                   diagrama del grafo, evidencia de escenarios y trazas, capturas
-tests/                  60 tests offline + 1 de integración
+tests/                  71 tests offline + 2 de integración
 run.sh                  levanta todo con un solo comando
 ```
 
@@ -370,7 +390,7 @@ run.sh                  levanta todo con un solo comando
 - **Canales.** La propuesta queda en la API y en la pantalla; enviarla por WhatsApp o email es una integración con el sistema que ya use la agencia. "Registrar la reserva" cambia el estado del job: no hay integración con un sistema de reservas ni con un medio de pago.
 - **Proveedores.** Los precios salen de los documentos de la agencia, no de tarifas en vivo de GDS o mayoristas.
 - **Validación de itinerarios.** La revisión automática compara palabras clave de las excursiones; una regla como "Confluencia nunca antes del día 3" la revisa el supervisor con la rúbrica, no una regla determinística.
-- **Escala.** Un worker con concurrencia configurable. Para más carga se corren varios workers contra la misma cola (`BRPOP` reparte los mensajes); el rate limiter es por proceso, así que con varios workers hay que repartir `LLM_REQUESTS_PER_MINUTE`.
+- **Escala.** Un worker con concurrencia configurable. La recuperación al arrancar supone un solo worker por cola: con varios, cada uno necesita su propia lista de procesamiento para no marcar como interrumpidos los pedidos de otro. El rate limiter es por proceso, así que con varios workers hay que repartir `LLM_REQUESTS_PER_MINUTE`.
 - **Corpus de BM25.** Se refresca cada `RAG_CORPUS_TTL_SECONDS`: un documento nuevo tarda hasta ese tiempo en aparecer en la búsqueda por palabras clave (en la vectorial aparece enseguida).
 
 ## Origen
