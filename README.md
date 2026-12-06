@@ -78,13 +78,13 @@ La pantalla del copiloto queda en `http://localhost:8000/` y la documentación i
 flowchart LR
     seller([Vendedor / sistema de la agencia]) -->|X-API-Key| api[FastAPI<br/>api/app.py]
     api -->|conversaciones, jobs,<br/>cola LPUSH| redis[(Redis<br/>estado + cola + checkpoints)]
-    worker[Worker asyncio<br/>jobs/worker.py] -->|BRPOP| redis
-    worker --> graph[Grafo LangGraph<br/>Supervisor + especialistas]
-    graph -->|checkpoint por turno| redis
-    graph -->|búsqueda híbrida| rag[RAG por agencia<br/>BM25 + Pinecone]
+    worker[Worker asyncio<br/>jobs/worker.py] -->|BLMOVE| redis
+    worker --> agents[Grafo LangGraph<br/>Supervisor + especialistas]
+    agents -->|checkpoint por turno| redis
+    agents -->|búsqueda híbrida| rag[RAG por agencia<br/>BM25 + Pinecone]
     rag --> pinecone[(Pinecone<br/>un namespace por agencia)]
-    graph --> llm[LLM<br/>Gemini / OpenAI / Anthropic]
-    graph -. trazas .-> langsmith[LangSmith]
+    agents --> llm[LLM<br/>Gemini / OpenAI / Anthropic]
+    agents -. trazas .-> langsmith[LangSmith]
     api -->|historial| redis
 ```
 
