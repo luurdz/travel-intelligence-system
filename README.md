@@ -294,7 +294,15 @@ El modelo queda fijado (`gemini-3.5-flash-lite`) y no con el alias `gemini-flash
 
 **Logs.** El worker registra cada decisión del supervisor (`Step 2 -> analyst: ... | feedback: ...`) y el fin de cada job en `logs/worker.log`.
 
-`python scripts/export_traces.py` exporta las trazas raíz del proyecto a [docs/evidence/langsmith_runs.json](docs/evidence/langsmith_runs.json) (latencia, tokens, tags y metadata de cada ejecución). Las capturas del panel están en [docs/screenshots/](docs/screenshots/).
+`python scripts/export_traces.py` exporta las trazas raíz del proyecto a [docs/evidence/langsmith_runs.json](docs/evidence/langsmith_runs.json) (latencia, tokens, tags y metadata de cada ejecución). Capturas del panel de LangSmith (proyecto `travel-intelligence-system`, últimos 14 días):
+
+| Captura | Qué muestra |
+|---|---|
+| [Lista de trazas](docs/screenshots/01_lista_de_trazas.jpg) | Una traza raíz por ejecución del grafo (`quote-{agencia}-{job}`), con entrada, salida y latencia. Las de entrada `{"goto":[]...}` son reanudaciones después de la aprobación. La que figura como pendiente es el job interrumpido a propósito en la prueba de caída del worker |
+| [Árbol de nodos](docs/screenshots/02_arbol_de_nodos.jpg) | El escenario 1: `start_turn` → supervisor → researcher → supervisor → analyst → supervisor → planner → supervisor, con la duración de cada nodo |
+| [Tags y metadata](docs/screenshots/03_tags_y_metadata.jpg) | Tags `agency:rumbo-sur`, `action:run`, `prompt:v1` y metadata `agency_id`, `conversation_id`, `job_id`, `llm_model`, `prompt_version` y `thread_id`. Es una traza anterior a fijar el modelo, por eso `llm_model` muestra el alias |
+| [Latencia por nodo](docs/screenshots/04_latencia_por_nodo.jpg) | Vista en cascada de la misma traza: el investigador se lleva 109 de los 212 segundos |
+| [Tokens, costo y latencia](docs/screenshots/05_tokens_costo_y_latencia.jpg) | 38 trazas, 362.216 tokens, mediana de 18.220 tokens por traza, latencia P50 de 33 s y P99 de 259 s. El 3% de error es el job interrumpido a propósito. El costo que muestra LangSmith es su propia estimación |
 
 ## Escenarios de prueba
 
